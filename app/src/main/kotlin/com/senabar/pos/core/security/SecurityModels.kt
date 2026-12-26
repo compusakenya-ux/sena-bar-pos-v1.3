@@ -58,12 +58,18 @@ enum class Permission(val label: String) {
   UPDATE_KITCHEN_STATUS("In Process Cooking / Approval for Pick Up (Chef Only)"),
   TOGGLE_ITEM_AVAILABILITY("86 / Mark Items Out-of-Stock or Low Kitchen Stock"),
 
-  // Floor & Shift Operations (Supervisor + Manager; Waiter requires PIN override for voids/discounts)
+  // Floor & Shift Operations (Supervisor + Manager; Waiter requires PIN override for voids/discounts/holds)
   APPROVE_VOID_OR_REFUND("Void / Cancel Sales & Approve Overrides"),
   APPLY_DISCOUNT("Apply Order / Shift Discounts"),
+  APPROVE_HOLD_BILL("Approve Hold Bill Orders (3-Hour Window)"),
+  SETTLE_UNPAID_BILL("Settle Expired Unpaid Hold Bills (Manager Only)"),
   RECEIVE_AND_ADJUST_STOCK("Receive Stock & Edit Low-Stock Levels"),
   MANAGE_MENU_ITEMS("Add / Edit Bar & Restaurant Menu Items"),
   RECORD_EXPENSE("Record Bar / Kitchen Petty Cash Expenses"),
+
+  // Facility Rooms & Guest Bookings (Independent of Bar & Kitchen)
+  BOOK_ROOMS("Book Rooms, Check-In & Link Guest Orders"),
+  MANAGE_ROOMS("Add, Edit & Manage Facility Rooms"),
 
   // Reporting & Financial Visibility
   VIEW_OWN_SHIFT_SALES("View Own Shift Sales"),

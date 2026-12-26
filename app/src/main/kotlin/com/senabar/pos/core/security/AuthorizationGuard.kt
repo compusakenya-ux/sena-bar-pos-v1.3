@@ -1,5 +1,7 @@
 package com.senabar.pos.core.security
 
+import com.senabar.pos.data.local.entity.UserEntity
+
 /**
  * Single source of truth for enforcing the 4-role Bar & Restaurant RBAC boundary
  * and Supervisor/Manager PIN override verification across UI and repository layers.
@@ -9,10 +11,13 @@ object AuthorizationGuard {
   /**
    * Permissions that a Waiter cannot perform directly, but may execute when accompanied
    * by a verified Supervisor or Manager PIN [OverrideApproval].
+   * Note: [Permission.SETTLE_UNPAID_BILL] is strictly Manager-only and MUST be verified
+   * via [verifyManagerOnlyPin].
    */
   val OVERRIDEABLE_PERMISSIONS: Set<Permission> = setOf(
     Permission.APPROVE_VOID_OR_REFUND,
-    Permission.APPLY_DISCOUNT
+    Permission.APPLY_DISCOUNT,
+    Permission.APPROVE_HOLD_BILL
   )
 
   fun hasPermission(user: AuthenticatedUser?, permission: Permission): Boolean {
@@ -23,7 +28,7 @@ object AuthorizationGuard {
       UserRole.MANAGER -> permission != Permission.UPDATE_KITCHEN_STATUS
 
       UserRole.SUPERVISOR -> when (permission) {
-        // Core floor, read-only KDS monitoring & shift supervision
+        // Core floor, read-only KDS monitoring, rooms, hold-bill approval & shift supervision
         Permission.TAKE_ORDERS,
         Permission.PROCESS_PAYMENT,
         Permission.PRINT_RECEIPT,
@@ -32,7 +37,10 @@ object AuthorizationGuard {
         Permission.TOGGLE_ITEM_AVAILABILITY,
         Permission.VIEW_OWN_SHIFT_SALES,
         Permission.VIEW_SHIFT_REPORTS,
-        Permission.VIEW_AUDIT_TRAIL -> true
+        Permission.VIEW_AUDIT_TRAIL,
+        Permission.BOOK_ROOMS,
+        Permission.MANAGE_ROOMS,
+        Permission.APPROVE_HOLD_BILL -> true
 
         // Floor operational permissions (ON by default for Supervisors, Manager-configurable)
         Permission.APPROVE_VOID_OR_REFUND -> user.permissions.canVoidSales
@@ -41,8 +49,9 @@ object AuthorizationGuard {
         Permission.MANAGE_MENU_ITEMS -> user.permissions.canManageMenu
         Permission.RECORD_EXPENSE -> user.permissions.canRecordExpenses
 
-        // Hard security boundary: Chef-only KDS status progression & Manager-only secrets/config
+        // Hard security boundary: Chef-only KDS status progression & Manager-only secrets/config/unpaid settlement
         Permission.UPDATE_KITCHEN_STATUS,
+        Permission.SETTLE_UNPAID_BILL,
         Permission.ADJUST_PRICES,
         Permission.VIEW_FINANCIAL_PROFIT_REPORTS,
         Permission.VIEW_COST_PRICES,
@@ -51,19 +60,23 @@ object AuthorizationGuard {
       }
 
       UserRole.WAITER -> when (permission) {
-        // Front-of-house service & read-only kitchen ready alerts
+        // Front-of-house service, room bookings & read-only kitchen ready alerts
         Permission.TAKE_ORDERS,
         Permission.PROCESS_PAYMENT,
         Permission.PRINT_RECEIPT,
         Permission.VIEW_MENU_AND_STOCK,
         Permission.VIEW_KITCHEN_QUEUE,
-        Permission.VIEW_OWN_SHIFT_SALES -> true
+        Permission.VIEW_OWN_SHIFT_SALES,
+        Permission.BOOK_ROOMS -> true
 
-        // Strictly blocked for Waiter (voids/discounts require Supervisor/Manager PIN override)
+        // Strictly blocked for Waiter (voids/discounts/holds require PIN override; expired unpaid requires Manager PIN)
         Permission.UPDATE_KITCHEN_STATUS,
         Permission.TOGGLE_ITEM_AVAILABILITY,
         Permission.APPROVE_VOID_OR_REFUND,
         Permission.APPLY_DISCOUNT,
+        Permission.APPROVE_HOLD_BILL,
+        Permission.SETTLE_UNPAID_BILL,
+        Permission.MANAGE_ROOMS,
         Permission.RECEIVE_AND_ADJUST_STOCK,
         Permission.MANAGE_MENU_ITEMS,
         Permission.RECORD_EXPENSE,
@@ -83,12 +96,16 @@ object AuthorizationGuard {
         Permission.TOGGLE_ITEM_AVAILABILITY,
         Permission.VIEW_MENU_AND_STOCK -> true
 
-        // Strictly blocked: no POS checkout, no cash/reports, no voids, no admin/sync
+        // Strictly blocked: no POS checkout, no rooms, no cash/reports, no voids, no admin/sync
         Permission.TAKE_ORDERS,
         Permission.PROCESS_PAYMENT,
         Permission.PRINT_RECEIPT,
         Permission.APPROVE_VOID_OR_REFUND,
         Permission.APPLY_DISCOUNT,
+        Permission.APPROVE_HOLD_BILL,
+        Permission.SETTLE_UNPAID_BILL,
+        Permission.BOOK_ROOMS,
+        Permission.MANAGE_ROOMS,
         Permission.RECEIVE_AND_ADJUST_STOCK,
         Permission.MANAGE_MENU_ITEMS,
         Permission.RECORD_EXPENSE,
@@ -156,6 +173,39 @@ object AuthorizationGuard {
       reason = trimmedReason,
       approvedAtMillis = nowMillis
     )
+  }
+
+  /**
+   * Strictly verifies a MANAGER-only PIN (e.g., settling expired UNPAID hold bills).
+   * Rejects Supervisors, Waiters, Chefs, and inactive accounts.
+   */
+  fun verifyManagerOnlyPin(
+    managers: List<UserEntity>,
+    pin: String
+  ): UserEntity? {
+    if (!PinHasher.isValidPinFormat(pin)) return null
+    return managers.firstOrNull { candidate ->
+      candidate.isActive &&
+        candidate.role.equals(UserRole.MANAGER.name, ignoreCase = true) &&
+        PinHasher.verifyPin(pin, candidate.pinHash)
+    }
+  }
+
+  /**
+   * Verifies a SUPERVISOR or MANAGER PIN (e.g., approving Hold Bill creation).
+   * Rejects Waiters, Chefs, and inactive accounts.
+   */
+  fun verifySupervisorApprovalPin(
+    approvers: List<UserEntity>,
+    pin: String
+  ): UserEntity? {
+    if (!PinHasher.isValidPinFormat(pin)) return null
+    return approvers.firstOrNull { candidate ->
+      candidate.isActive &&
+        (candidate.role.equals(UserRole.SUPERVISOR.name, ignoreCase = true) ||
+          candidate.role.equals(UserRole.MANAGER.name, ignoreCase = true)) &&
+        PinHasher.verifyPin(pin, candidate.pinHash)
+    }
   }
 
   /**

@@ -29,6 +29,15 @@ interface BranchConfigDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsert(branch: BranchConfigEntity)
+
+  @Query(
+    """
+    UPDATE branch_config
+    SET lastSyncedAt = COALESCE(:lastSyncedAt, lastSyncedAt),
+        lastSyncMessage = :lastSyncStatus
+    """
+  )
+  suspend fun updateSyncStatus(lastSyncedAt: Long?, lastSyncStatus: String)
 }
 
 @Dao
@@ -44,6 +53,9 @@ interface UserDao {
 
   @Query("SELECT * FROM users WHERE isActive = 1 AND role IN ('MANAGER', 'SUPERVISOR')")
   suspend fun getActiveOverrideApprovers(): List<UserEntity>
+
+  @Query("SELECT * FROM users WHERE isActive = 1 AND role = 'MANAGER'")
+  suspend fun getActiveManagers(): List<UserEntity>
 
   @Query("SELECT * FROM users WHERE id = :id LIMIT 1")
   suspend fun getById(id: String): UserEntity?
@@ -114,7 +126,7 @@ interface SaleDao {
   @Query(
     """
     SELECT * FROM sales
-    WHERE status = 'COMPLETED' AND kitchenStatus != 'NONE'
+    WHERE status IN ('COMPLETED', 'HELD', 'ROOM_OPEN') AND kitchenStatus != 'NONE'
     ORDER BY
       CASE kitchenStatus
         WHEN 'PENDING' THEN 0
@@ -131,11 +143,59 @@ interface SaleDao {
   @Query("SELECT * FROM sales WHERE id = :saleId LIMIT 1")
   suspend fun getSaleById(saleId: String): SaleEntity?
 
+  @Query("SELECT * FROM sales WHERE idempotencyKey = :key LIMIT 1")
+  suspend fun getByIdempotencyKey(key: String): SaleEntity?
+
+  @Query(
+    """
+    SELECT * FROM sales
+    WHERE status IN ('HELD', 'UNPAID')
+    ORDER BY
+      CASE status
+        WHEN 'UNPAID' THEN 0
+        WHEN 'HELD' THEN 1
+        ELSE 2
+      END ASC,
+      COALESCE(heldAt, createdAt) ASC
+    """
+  )
+  fun observeHeldAndUnpaidSales(): Flow<List<SaleEntity>>
+
+  @Query(
+    """
+    SELECT * FROM sales
+    WHERE status IN ('HELD', 'UNPAID')
+    ORDER BY COALESCE(heldAt, createdAt) ASC
+    """
+  )
+  suspend fun getHeldAndUnpaidSales(): List<SaleEntity>
+
+  @Query(
+    """
+    SELECT * FROM sales
+    WHERE status = 'HELD' AND holdExpiresAt IS NOT NULL AND holdExpiresAt <= :nowMillis
+    ORDER BY holdExpiresAt ASC
+    """
+  )
+  suspend fun getOverdueHeldSales(nowMillis: Long): List<SaleEntity>
+
+  @Query("SELECT * FROM sales WHERE bookingId = :bookingId AND status = 'ROOM_OPEN' LIMIT 1")
+  suspend fun getOpenRoomSaleByBooking(bookingId: String): SaleEntity?
+
+  @Query("SELECT * FROM sales WHERE status = 'ROOM_OPEN' ORDER BY createdAt DESC")
+  fun observeOpenRoomSales(): Flow<List<SaleEntity>>
+
+  @Update
+  suspend fun updateSale(sale: SaleEntity)
+
   @Query("SELECT * FROM sale_items WHERE saleId = :saleId")
   suspend fun getItemsForSale(saleId: String): List<SaleItemEntity>
 
   @Query("SELECT * FROM sale_items WHERE saleId IN (:saleIds)")
   suspend fun getItemsForSales(saleIds: List<String>): List<SaleItemEntity>
+
+  @Query("SELECT * FROM sale_items WHERE saleId IN (:saleIds)")
+  suspend fun getSaleItemsBySaleIds(saleIds: List<String>): List<SaleItemEntity>
 
   @Query("SELECT * FROM sale_items WHERE id = :itemId LIMIT 1")
   suspend fun getSaleItemById(itemId: String): SaleItemEntity?
@@ -167,7 +227,7 @@ interface SaleDao {
     SET kitchenStatus = :kitchenStatus,
         kitchenUpdatedAt = :updatedAt,
         kitchenUpdatedByName = :updatedByName
-    WHERE id = :saleId AND status = 'COMPLETED' AND kitchenStatus != 'NONE'
+    WHERE id = :saleId AND status IN ('COMPLETED', 'HELD', 'ROOM_OPEN') AND kitchenStatus != 'NONE'
     """
   )
   suspend fun updateKitchenStatus(
@@ -187,7 +247,7 @@ interface SaleDao {
         voidReason = :reason,
         overrideApprovedBy = COALESCE(:overrideApprovedBy, overrideApprovedBy),
         balanceDueKes = 0.0
-    WHERE id = :saleId AND status = 'COMPLETED'
+    WHERE id = :saleId AND status IN ('COMPLETED', 'HELD', 'UNPAID', 'ROOM_OPEN')
     """
   )
   suspend fun markSaleVoided(
@@ -263,6 +323,12 @@ interface CreditPaymentDao {
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insert(payment: CreditPaymentEntity)
 
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun upsertFromSync(payment: CreditPaymentEntity)
+
+  @Query("SELECT * FROM credit_payments WHERE id = :id LIMIT 1")
+  suspend fun getById(id: String): CreditPaymentEntity?
+
   @Query("SELECT * FROM credit_payments WHERE saleId = :saleId ORDER BY createdAt DESC")
   fun observeForSale(saleId: String): Flow<List<CreditPaymentEntity>>
 
@@ -335,6 +401,15 @@ interface SyncQueueDao {
   @Query("SELECT * FROM sync_queue WHERE status != 'SYNCED' ORDER BY queueId ASC")
   suspend fun getPendingItems(): List<SyncQueueEntity>
 
+  @Query(
+    """
+    SELECT * FROM sync_queue
+    WHERE entityType = :entityType AND entityId = :entityId AND status != 'SYNCED'
+    ORDER BY queueId ASC
+    """
+  )
+  suspend fun findPendingOrFailedByEntity(entityType: String, entityId: String): List<SyncQueueEntity>
+
   @Query("SELECT COUNT(*) FROM sync_queue WHERE status != 'SYNCED'")
   fun observePendingCount(): Flow<Int>
 
@@ -343,4 +418,28 @@ interface SyncQueueDao {
 
   @Query("UPDATE sync_queue SET status = 'FAILED', retryCount = retryCount + 1, lastError = :error WHERE queueId = :queueId")
   suspend fun markFailed(queueId: Long, error: String)
+
+  @Query("UPDATE sync_queue SET status = 'SYNCED', syncedAt = :syncedAt, lastError = 'COALESCED' WHERE queueId IN (:queueIds)")
+  suspend fun markCoalesced(queueIds: List<Long>, syncedAt: Long = System.currentTimeMillis())
+
+  @Query("DELETE FROM sync_queue WHERE queueId IN (:queueIds)")
+  suspend fun deleteByIds(queueIds: List<Long>)
+
+  @Query(
+    """
+    UPDATE sync_queue
+    SET operation = :operation,
+        payloadJson = :payloadJson,
+        updatedAt = :updatedAt,
+        status = 'PENDING',
+        lastError = ''
+    WHERE queueId = :queueId
+    """
+  )
+  suspend fun updateQueuePayload(
+    queueId: Long,
+    operation: String,
+    payloadJson: String,
+    updatedAt: Long
+  )
 }

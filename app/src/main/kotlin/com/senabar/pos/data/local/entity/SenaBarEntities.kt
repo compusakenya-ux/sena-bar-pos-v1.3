@@ -106,6 +106,15 @@ data class ProductEntity(
 object SaleStatus {
   const val COMPLETED = "COMPLETED"
   const val VOIDED = "VOIDED"
+  const val HELD = "HELD"
+  const val UNPAID = "UNPAID"
+  const val ROOM_OPEN = "ROOM_OPEN"
+}
+
+object OrderType {
+  const val COUNTER = "COUNTER"
+  const val HOLD_BILL = "HOLD_BILL"
+  const val ROOM_TAB = "ROOM_TAB"
 }
 
 object KitchenStatus {
@@ -164,7 +173,11 @@ object PaymentMethod {
     Index(value = ["createdAt"]),
     Index(value = ["status"]),
     Index(value = ["kitchenStatus"]),
-    Index(value = ["waiterId"])
+    Index(value = ["waiterId"]),
+    Index(value = ["idempotencyKey"], unique = true),
+    Index(value = ["roomId"]),
+    Index(value = ["bookingId"]),
+    Index(value = ["holdExpiresAt"])
   ]
 )
 data class SaleEntity(
@@ -194,7 +207,20 @@ data class SaleEntity(
   val voidedAt: Long? = null,
   val voidedById: String? = null,
   val voidedByName: String? = null,
-  val voidReason: String? = null
+  val voidReason: String? = null,
+  val idempotencyKey: String? = null,
+  val orderType: String = OrderType.COUNTER,
+  val roomId: String? = null,
+  val roomNumber: String? = null,
+  val bookingId: String? = null,
+  val heldAt: Long? = null,
+  val holdExpiresAt: Long? = null,
+  val expiredAt: Long? = null,
+  val heldByName: String? = null,
+  val holdApproverName: String? = null,
+  val settledAt: Long? = null,
+  val settledByManagerName: String? = null,
+  val updatedAt: Long = 0L
 )
 
 @Entity(
@@ -328,6 +354,15 @@ object AuditActionType {
   const val SECURITY_DENIED = AuditHashChain.EventCategory.SECURITY_DENIED
   const val SYNC_COMPLETED = AuditHashChain.EventCategory.SYNC_COMPLETED
   const val CSV_EXPORTED = AuditHashChain.EventCategory.CSV_EXPORTED
+  const val HOLD_ORDER_CREATED = "HOLD_ORDER_CREATED"
+  const val HOLD_ORDER_EXPIRED = "HOLD_ORDER_EXPIRED"
+  const val HOLD_ORDER_SETTLED = "HOLD_ORDER_SETTLED"
+  const val ROOM_CREATED = "ROOM_CREATED"
+  const val ROOM_UPDATED = "ROOM_UPDATED"
+  const val ROOM_BOOKED = "ROOM_BOOKED"
+  const val ROOM_CHARGE_ADDED = "ROOM_CHARGE_ADDED"
+  const val ROOM_CHECKED_OUT = "ROOM_CHECKED_OUT"
+  const val ROOM_BOOKING_CANCELLED = "ROOM_BOOKING_CANCELLED"
 }
 
 /**
@@ -372,11 +407,18 @@ object SyncEntityType {
   const val PRICE_HISTORY = "PriceHistory"
   const val EXPENSE = "Expenses"
   const val AUDIT_LOG = "AuditLogs"
+  const val ROOM = "ROOM"
+  const val ROOM_BOOKING = "ROOM_BOOKING"
+  const val TAB_PAYMENT = "TAB_PAYMENT"
 }
 
 @Entity(
   tableName = "sync_queue",
-  indices = [Index(value = ["status"]), Index(value = ["createdAt"])]
+  indices = [
+    Index(value = ["status"]),
+    Index(value = ["createdAt"]),
+    Index(value = ["entityType", "entityId"])
+  ]
 )
 data class SyncQueueEntity(
   @PrimaryKey(autoGenerate = true) val queueId: Long = 0L,
@@ -387,5 +429,7 @@ data class SyncQueueEntity(
   val retryCount: Int = 0,
   val lastError: String = "",
   val createdAt: Long,
-  val syncedAt: Long? = null
+  val syncedAt: Long? = null,
+  val payloadJson: String = "",
+  val updatedAt: Long = 0L
 )
