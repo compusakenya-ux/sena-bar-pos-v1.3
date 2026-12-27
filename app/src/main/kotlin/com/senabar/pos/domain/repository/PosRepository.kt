@@ -288,7 +288,11 @@ class PosRepository(
       }
 
       if (db.roomDao().countRooms() == 0) {
-        db.roomDao().insertAllIgnore(RoomCatalogSeed.defaultRooms(nowMillis))
+        val starterRooms = RoomCatalogSeed.defaultRooms(nowMillis)
+        db.roomDao().insertAllIgnore(starterRooms)
+        starterRooms.forEach { room ->
+          enqueueSync(SyncEntityType.ROOM, room.roomId, "UPSERT", nowMillis)
+        }
       }
 
       val staffCount = 1 + extraStaff.size
@@ -649,7 +653,20 @@ class PosRepository(
 
     return db.withTransaction {
       val sale = saleDao.getSaleById(saleId) ?: error("Order not found.")
-      require(sale.status == SaleStatus.COMPLETED) { "Order ${sale.receiptNo} is already voided." }
+      when (sale.status) {
+        SaleStatus.COMPLETED -> Unit
+        SaleStatus.VOIDED -> throw IllegalArgumentException("Order ${sale.receiptNo} is already voided.")
+        SaleStatus.UNPAID -> throw IllegalStateException(
+          "Order ${sale.receiptNo} is an expired UNPAID (>3h) bill and cannot be voided; it requires Manager settlement."
+        )
+        SaleStatus.HELD -> throw IllegalStateException(
+          "Order ${sale.receiptNo} is an active HELD bill. Settle it before voiding."
+        )
+        SaleStatus.ROOM_OPEN -> throw IllegalStateException(
+          "Order ${sale.receiptNo} is linked to an open Room folio (Room #${sale.roomNumber.orEmpty()}). Manage it from the Rooms tab."
+        )
+        else -> throw IllegalStateException("Order ${sale.receiptNo} cannot be voided in status ${sale.status}.")
+      }
 
       val items = saleDao.getItemsForSale(saleId)
       val updatedCount = saleDao.markSaleVoided(
@@ -734,7 +751,13 @@ class PosRepository(
 
     return db.withTransaction {
       val sale = saleDao.getSaleById(saleId) ?: error("Order not found.")
-      require(sale.status == SaleStatus.COMPLETED) { "Cannot update kitchen status of a voided order." }
+      require(
+        sale.status == SaleStatus.COMPLETED ||
+          sale.status == SaleStatus.HELD ||
+          sale.status == SaleStatus.ROOM_OPEN
+      ) {
+        "Cannot update kitchen status for order ${sale.receiptNo} in status ${sale.status}."
+      }
       require(sale.kitchenStatus != KitchenStatus.NONE) {
         "Order ${sale.receiptNo} contains no kitchen items."
       }
@@ -1133,7 +1156,20 @@ class PosRepository(
 
     db.withTransaction {
       val sale = saleDao.getSaleById(saleId) ?: error("Order not found.")
-      require(sale.status == SaleStatus.COMPLETED) { "Cannot record payment on a voided order." }
+      when (sale.status) {
+        SaleStatus.COMPLETED -> Unit
+        SaleStatus.UNPAID -> throw IllegalStateException(
+          "Order ${sale.receiptNo} is an expired UNPAID (>3h) bill and can ONLY be settled with Manager credentials."
+        )
+        SaleStatus.HELD -> throw IllegalStateException(
+          "Order ${sale.receiptNo} is an active HELD bill. Use Held Bills settlement instead."
+        )
+        SaleStatus.ROOM_OPEN -> throw IllegalStateException(
+          "Order ${sale.receiptNo} is an open Room folio (Room #${sale.roomNumber.orEmpty()}). Settle via Room Check-Out."
+        )
+        SaleStatus.VOIDED -> throw IllegalArgumentException("Cannot record payment on a voided order.")
+        else -> throw IllegalStateException("Cannot record tab payment for order in status ${sale.status}.")
+      }
       require(sale.balanceDueKes > 0.0) { "Order ${sale.receiptNo} has no open tab balance." }
       val applied = amountKes.coerceAtMost(sale.balanceDueKes)
 

@@ -405,7 +405,7 @@ fun SalesHistoryScreen(
                 }
               }
 
-              if (!isVoided && !isRoomOpen && (canDirectVoid || needsOverrideToVoid)) {
+              if (sale.status == SaleStatus.COMPLETED && (canDirectVoid || needsOverrideToVoid)) {
                 item {
                   OutlinedButton(
                     enabled = !isCheckingOut,

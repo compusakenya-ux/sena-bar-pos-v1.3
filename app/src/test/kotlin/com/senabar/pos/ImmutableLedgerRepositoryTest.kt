@@ -21,7 +21,9 @@ import com.senabar.pos.data.local.entity.SyncEntityType
 import com.senabar.pos.data.sync.SheetsRowMapper
 import com.senabar.pos.domain.repository.CartLineInput
 import com.senabar.pos.domain.repository.DefaultStaffSetup
+import com.senabar.pos.domain.repository.HoldBillRepository
 import com.senabar.pos.domain.repository.PosRepository
+import com.senabar.pos.domain.repository.RoomsRepository
 import com.senabar.pos.domain.usecase.ReportsEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -386,5 +388,140 @@ class ImmutableLedgerRepositoryTest {
     assertEquals(UserRole.CHEF_KITCHEN.name, roundTrippedChef!!.role)
     assertTrue(roundTrippedChef.canToggleKitchenAvailability)
     assertFalse(roundTrippedChef.canVoidSales)
+  }
+
+  @Test
+  fun freshSetupEnqueuesSeededRoomsKdsProgressesHeldAndRoomOrdersAndBlocksUnpaidBypass() = runTest {
+    val startMillis = 1_750_000_000_000L
+    val roomsRepo = RoomsRepository(db, deviceId = "TEST-SENA-POS")
+    val holdRepo = HoldBillRepository(db, deviceId = "TEST-SENA-POS")
+
+    val manager = repo.setupBranchAndInitialManager(
+      businessName = "Sena Grand",
+      businessType = "Hotel Bar",
+      branchName = "Mombasa Rd",
+      location = "Nairobi",
+      phone = "0712000111",
+      tillOrPaybill = "554422",
+      managerName = "Grace Manager",
+      managerPin = "2580",
+      seedStarterCatalog = true,
+      defaultStaff = DefaultStaffSetup(
+        supervisorName = "Brian Sup",
+        supervisorPin = "3690",
+        waiterName = "Faith Waiter",
+        waiterPin = "4826",
+        chefName = "Chef Kamau",
+        chefPin = "7410"
+      ),
+      nowMillis = startMillis
+    )
+
+    // 1. Fresh install seeds 10 rooms AND enqueues all 10 ROOM UPSERT records to sync_queue
+    val rooms = db.roomDao().getAllRooms()
+    assertEquals(10, rooms.size)
+    val pendingRoomSyncs = db.syncQueueDao().getPendingItems()
+      .filter { it.entityType == SyncEntityType.ROOM && it.operation == "UPSERT" }
+    assertEquals("All 10 default rooms must be enqueued for Google Sheets sync", 10, pendingRoomSyncs.size)
+
+    val allUsers = db.userDao().getAllUsers()
+    val supervisor = repo.authenticateWithPin(allUsers.first { it.role == UserRole.SUPERVISOR.name }.id, "3690", startMillis)!!
+    val waiter = repo.authenticateWithPin(allUsers.first { it.role == UserRole.WAITER.name }.id, "4826", startMillis)!!
+    val chef = repo.authenticateWithPin(allUsers.first { it.role == UserRole.CHEF_KITCHEN.name }.id, "7410", startMillis)!!
+
+    val mbuzi = db.productDao().getAllProducts().first { it.station == ProductStation.KITCHEN }
+
+    // 2. Chef can advance KDS status for ROOM_OPEN kitchen orders
+    val booking = roomsRepo.createBooking(
+      actor = waiter,
+      guestName = "Amina Hassan",
+      idNumber = "ID-29481022",
+      roomId = rooms.first().roomId,
+      checkInMillis = startMillis,
+      checkOutMillis = startMillis + 86_400_000L,
+      occupants = 1,
+      pricePerNightKes = rooms.first().pricePerNightKes,
+      nowMillis = startMillis
+    )
+    val roomOrder = roomsRepo.chargeBarKitchenOrderToRoom(
+      actor = waiter,
+      bookingId = booking.bookingId,
+      cartLines = listOf(CartLineInput(mbuzi.id, 1.0)),
+      nowMillis = startMillis + 1_000L
+    )
+    assertEquals(SaleStatus.ROOM_OPEN, roomOrder.sale.status)
+    assertEquals(KitchenStatus.PENDING, roomOrder.sale.kitchenStatus)
+
+    val roomPrep = repo.updateKitchenOrderStatus(chef, roomOrder.sale.id, KitchenStatus.PREPARING, startMillis + 2_000L)
+    assertEquals(KitchenStatus.PREPARING, roomPrep.kitchenStatus)
+    val roomReady = repo.updateKitchenOrderStatus(chef, roomOrder.sale.id, KitchenStatus.READY, startMillis + 3_000L)
+    assertEquals(KitchenStatus.READY, roomReady.kitchenStatus)
+    val roomServed = repo.updateKitchenOrderStatus(chef, roomOrder.sale.id, KitchenStatus.SERVED, startMillis + 4_000L)
+    assertEquals(KitchenStatus.SERVED, roomServed.kitchenStatus)
+
+    // 3. Chef can advance KDS status for HELD kitchen orders
+    val heldOrder = holdRepo.createHeldBill(
+      actor = waiter,
+      cartLines = listOf(CartLineInput(mbuzi.id, 1.0)),
+      tableOrTab = "Table 7",
+      supervisorPin = "3690",
+      nowMillis = startMillis + 5_000L
+    )
+    assertEquals(SaleStatus.HELD, heldOrder.sale.status)
+    assertEquals(KitchenStatus.PENDING, heldOrder.sale.kitchenStatus)
+
+    val heldPrep = repo.updateKitchenOrderStatus(chef, heldOrder.sale.id, KitchenStatus.PREPARING, startMillis + 6_000L)
+    assertEquals(KitchenStatus.PREPARING, heldPrep.kitchenStatus)
+    val heldReady = repo.updateKitchenOrderStatus(chef, heldOrder.sale.id, KitchenStatus.READY, startMillis + 7_000L)
+    assertEquals(KitchenStatus.READY, heldReady.kitchenStatus)
+
+    // 4. Advance clock past 3 hours -> HELD turns UNPAID; Waiter & Supervisor CANNOT bypass via recordTabPayment or voidSale
+    val afterThreeHours = startMillis + 5_000L + HoldBillRepository.HOLD_MAX_DURATION_MILLIS + 1_000L
+    assertEquals(1, holdRepo.expireOverdueHeldBills(afterThreeHours))
+    assertEquals(SaleStatus.UNPAID, db.saleDao().getSaleById(heldOrder.sale.id)!!.status)
+
+    for (nonManager in listOf(waiter, supervisor)) {
+      var tabBypassBlocked = false
+      try {
+        repo.recordTabPayment(
+          actor = nonManager,
+          saleId = heldOrder.sale.id,
+          amountKes = heldOrder.sale.totalKes,
+          paymentMethod = PaymentMethod.CASH,
+          nowMillis = afterThreeHours + 1_000L
+        )
+      } catch (e: IllegalStateException) {
+        tabBypassBlocked = e.message?.contains("Manager", ignoreCase = true) == true
+      }
+      assertTrue("${nonManager.role} must be blocked from settling UNPAID via recordTabPayment", tabBypassBlocked)
+    }
+
+    // Supervisor direct void AND Waiter + Supervisor PIN override void must BOTH be blocked on UNPAID bill
+    var supVoidBlocked = false
+    try {
+      repo.voidSale(supervisor, heldOrder.sale.id, "Trying to clear unpaid bill", nowMillis = afterThreeHours + 2_000L)
+    } catch (e: IllegalStateException) {
+      supVoidBlocked = e.message?.contains("UNPAID", ignoreCase = true) == true
+    }
+    assertTrue("Supervisor must be blocked from voiding expired UNPAID bill", supVoidBlocked)
+
+    val supOverride = repo.verifySupervisorOrManagerOverride(
+      actor = waiter,
+      approverPin = "3690",
+      permission = Permission.APPROVE_VOID_OR_REFUND,
+      reason = "Trying to void unpaid",
+      nowMillis = afterThreeHours + 3_000L
+    )
+    var waiterOverrideVoidBlocked = false
+    try {
+      repo.voidSale(waiter, heldOrder.sale.id, "Trying to clear unpaid", overrideApproval = supOverride, nowMillis = afterThreeHours + 4_000L)
+    } catch (e: IllegalStateException) {
+      waiterOverrideVoidBlocked = e.message?.contains("UNPAID", ignoreCase = true) == true
+    }
+    assertTrue("Waiter with Supervisor override must be blocked from voiding expired UNPAID bill", waiterOverrideVoidBlocked)
+
+    // Still UNPAID until Manager settles via HoldBillRepository
+    assertEquals(SaleStatus.UNPAID, db.saleDao().getSaleById(heldOrder.sale.id)!!.status)
+    assertTrue(repo.verifyAuditLedgerIntegrity(manager).isValid)
   }
 }
