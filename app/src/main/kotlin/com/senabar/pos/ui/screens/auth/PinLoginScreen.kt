@@ -1,7 +1,6 @@
 package com.senabar.pos.ui.screens.auth
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,16 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.senabar.pos.R
 import com.senabar.pos.core.security.LockoutState
 import com.senabar.pos.core.security.UserRole
 import com.senabar.pos.core.util.ReceiptFormatter
 import com.senabar.pos.data.local.entity.BranchConfigEntity
 import com.senabar.pos.data.local.entity.UserEntity
+import com.senabar.pos.ui.components.BrandLogo
 import com.senabar.pos.ui.theme.BarStationTeal
 import com.senabar.pos.ui.theme.BarStationTealLight
 import com.senabar.pos.ui.theme.SenaGreenDeep
@@ -122,17 +120,14 @@ fun PinLoginScreen(
           .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
-        Image(
-          painter = painterResource(id = R.drawable.brand_logo),
-          contentDescription = "SENA-BAR Logo",
-          modifier = Modifier
-            .size(56.dp)
-            .clip(RoundedCornerShape(14.dp))
+        BrandLogo(
+          size = 56.dp,
+          cornerRadius = 14.dp
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = "SENA-BAR v1.2",
+            text = "SENA-BAR v2.0",
             style = MaterialTheme.typography.labelLarge,
             color = SenaMintContainer,
             fontWeight = FontWeight.Bold

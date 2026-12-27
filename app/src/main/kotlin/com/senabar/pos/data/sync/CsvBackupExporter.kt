@@ -7,7 +7,8 @@ import com.senabar.pos.data.local.SenaBarDatabase
 import java.io.File
 
 /**
- * Exports all SENA-BAR v1.2 branch tables (including Voided Orders, Kitchen Status,
+ * Exports all SENA-BAR v2.0 branch tables (including Hold/Unpaid/Room-linked Orders,
+ * Facility Rooms, Room Bookings, Tab Payments, Voided Orders, Kitchen Status,
  * Menu/Bar Stock & Human-Readable Tamper-Evident Audit Logs) to a single multi-section
  * CSV backup file shareable via Google Drive, WhatsApp, or Email.
  */
@@ -30,6 +31,9 @@ class CsvBackupExporter(
     val movements = db.stockMovementDao().getAll()
     val priceHistory = db.priceHistoryDao().getAll()
     val expenses = db.expenseDao().getAll()
+    val rooms = db.roomDao().getAllRooms()
+    val bookings = db.roomBookingDao().getAllBookings()
+    val tabPayments = db.creditPaymentDao().getAll()
     val auditEntries = db.auditTrailDao().getAllAscending()
 
     fun csvRow(cols: List<String>): String = cols.joinToString(",") { cell ->
@@ -38,14 +42,14 @@ class CsvBackupExporter(
     }
 
     val content = buildString {
-      appendLine("=== SENA-BAR v1.2 BRANCH SUMMARY ===")
+      appendLine("=== SENA-BAR v2.0 BRANCH SUMMARY ===")
       if (branch != null) {
         appendLine(csvRow(SheetsRowMapper.BRANCH_SUMMARY_TAB.headers))
         appendLine(csvRow(SheetsRowMapper.toRow(branch)))
       }
       appendLine()
 
-      appendLine("=== SALES & ORDERS (COMPLETED & VOIDED) ===")
+      appendLine("=== SALES & ORDERS (COMPLETED, HELD, UNPAID, ROOM & VOIDED) ===")
       appendLine(csvRow(SheetsRowMapper.SALES_TAB.headers))
       sales.forEach { appendLine(csvRow(SheetsRowMapper.toRow(it))) }
       appendLine()
@@ -53,6 +57,21 @@ class CsvBackupExporter(
       appendLine("=== SALE ITEMS (BAR & KITCHEN) ===")
       appendLine(csvRow(SheetsRowMapper.SALE_ITEMS_TAB.headers))
       saleItems.forEach { appendLine(csvRow(SheetsRowMapper.toRow(it))) }
+      appendLine()
+
+      appendLine("=== TAB & CREDIT SETTLEMENT PAYMENTS ===")
+      appendLine(csvRow(SheetsRowMapper.TAB_PAYMENTS_TAB.headers))
+      tabPayments.forEach { appendLine(csvRow(SheetsRowMapper.toRow(it))) }
+      appendLine()
+
+      appendLine("=== FACILITY ROOMS ===")
+      appendLine(csvRow(SheetsRowMapper.ROOMS_TAB.headers))
+      rooms.forEach { appendLine(csvRow(SheetsRowMapper.toRow(it))) }
+      appendLine()
+
+      appendLine("=== ROOM BOOKINGS & FOLIOS ===")
+      appendLine(csvRow(SheetsRowMapper.ROOM_BOOKINGS_TAB.headers))
+      bookings.forEach { appendLine(csvRow(SheetsRowMapper.toRow(it))) }
       appendLine()
 
       appendLine("=== MENU & BAR INVENTORY ===")

@@ -6,7 +6,6 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -38,16 +37,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.senabar.pos.R
 import com.senabar.pos.core.util.KesFormatter
 import com.senabar.pos.core.util.ReceiptFormatter
 import com.senabar.pos.ui.theme.BarStationTeal
@@ -73,12 +69,9 @@ fun ReceiptPreviewDialog(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
       ) {
-        Image(
-          painter = painterResource(id = R.drawable.brand_logo),
-          contentDescription = "SENA-BAR Logo",
-          modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(10.dp))
+        BrandLogo(
+          size = 44.dp,
+          cornerRadius = 10.dp
         )
         Spacer(Modifier.height(6.dp))
         Text(

@@ -1,7 +1,6 @@
 package com.senabar.pos.ui.screens.setup
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,18 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.senabar.pos.R
 import com.senabar.pos.core.security.PinHasher
 import com.senabar.pos.core.util.ReceiptFormatter
 import com.senabar.pos.data.local.SenaBarCatalogSeed
 import com.senabar.pos.domain.repository.DefaultStaffSetup
+import com.senabar.pos.ui.components.BrandLogo
 import com.senabar.pos.ui.theme.SenaGreenDeep
 import com.senabar.pos.ui.theme.SenaMintContainer
 
@@ -101,16 +98,13 @@ fun BranchSetupScreen(
     verticalArrangement = Arrangement.spacedBy(14.dp)
   ) {
     Spacer(Modifier.height(6.dp))
-    Image(
-      painter = painterResource(id = R.drawable.brand_logo),
-      contentDescription = "SENA-BAR Logo",
-      modifier = Modifier
-        .size(76.dp)
-        .clip(RoundedCornerShape(18.dp))
+    BrandLogo(
+      size = 76.dp,
+      cornerRadius = 18.dp
     )
     Surface(color = SenaMintContainer, shape = RoundedCornerShape(20.dp)) {
       Text(
-        text = "SENA-BAR v1.2",
+        text = "SENA-BAR v2.0",
         style = MaterialTheme.typography.labelLarge,
         color = SenaGreenDeep,
         fontWeight = FontWeight.Bold,
