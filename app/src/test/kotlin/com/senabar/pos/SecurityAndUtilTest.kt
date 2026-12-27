@@ -97,6 +97,9 @@ class SecurityAndUtilTest {
       Permission.TOGGLE_ITEM_AVAILABILITY,
       Permission.APPROVE_VOID_OR_REFUND,
       Permission.APPLY_DISCOUNT,
+      Permission.APPROVE_HOLD_BILL,
+      Permission.BOOK_ROOMS,
+      Permission.MANAGE_ROOMS,
       Permission.RECEIVE_AND_ADJUST_STOCK,
       Permission.MANAGE_MENU_ITEMS,
       Permission.RECORD_EXPENSE,
@@ -108,12 +111,13 @@ class SecurityAndUtilTest {
       assertTrue("Supervisor should have $perm", AuthorizationGuard.hasPermission(supervisor, perm))
     }
 
-    // Strictly blocked Chef-only KDS status & Manager-only secrets/config (even if task flags tampered)
+    // Strictly blocked Chef-only KDS status & Manager-only secrets/config/unpaid settlement (even if task flags tampered)
     val escalatedSupervisor = supervisor.copy(
       permissions = TaskPermissions.defaultFor(UserRole.MANAGER)
     )
     val denied = listOf(
       Permission.UPDATE_KITCHEN_STATUS,
+      Permission.SETTLE_UNPAID_BILL,
       Permission.ADJUST_PRICES,
       Permission.VIEW_FINANCIAL_PROFIT_REPORTS,
       Permission.VIEW_COST_PRICES,
@@ -175,7 +179,8 @@ class SecurityAndUtilTest {
       Permission.PRINT_RECEIPT,
       Permission.VIEW_MENU_AND_STOCK,
       Permission.VIEW_KITCHEN_QUEUE,
-      Permission.VIEW_OWN_SHIFT_SALES
+      Permission.VIEW_OWN_SHIFT_SALES,
+      Permission.BOOK_ROOMS
     )
     allowed.forEach { perm ->
       assertTrue("Waiter should have $perm", AuthorizationGuard.hasPermission(waiter, perm))
@@ -186,9 +191,11 @@ class SecurityAndUtilTest {
       assertFalse("Waiter must NOT have $perm", AuthorizationGuard.hasPermission(waiter, perm))
     }
 
-    // Waiter needs Supervisor/Manager override for voids & discounts
+    // Waiter needs Supervisor/Manager override for voids, discounts & hold bills (never Manager-only SETTLE_UNPAID_BILL)
     assertTrue(AuthorizationGuard.requiresOverrideFor(waiter, Permission.APPROVE_VOID_OR_REFUND))
     assertTrue(AuthorizationGuard.requiresOverrideFor(waiter, Permission.APPLY_DISCOUNT))
+    assertTrue(AuthorizationGuard.requiresOverrideFor(waiter, Permission.APPROVE_HOLD_BILL))
+    assertFalse(AuthorizationGuard.requiresOverrideFor(waiter, Permission.SETTLE_UNPAID_BILL))
     assertFalse(AuthorizationGuard.requiresOverrideFor(waiter, Permission.MANAGE_USERS))
     assertFalse(waiter.canAuthorizeOverrides)
 

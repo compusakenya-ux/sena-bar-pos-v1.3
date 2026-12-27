@@ -12,6 +12,7 @@ import com.senabar.pos.core.security.UserRole
 import com.senabar.pos.core.util.KesFormatter
 import com.senabar.pos.core.util.ReceiptFormatter
 import com.senabar.pos.data.local.AuditHashChain
+import com.senabar.pos.data.local.RoomCatalogSeed
 import com.senabar.pos.data.local.SenaBarCatalogSeed
 import com.senabar.pos.data.local.SenaBarDatabase
 import com.senabar.pos.data.local.entity.AuditActionType
@@ -21,6 +22,7 @@ import com.senabar.pos.data.local.entity.CreditPaymentEntity
 import com.senabar.pos.data.local.entity.ExpenseEntity
 import com.senabar.pos.data.local.entity.ExpenseStatus
 import com.senabar.pos.data.local.entity.KitchenStatus
+import com.senabar.pos.data.local.entity.OrderType
 import com.senabar.pos.data.local.entity.PaymentMethod
 import com.senabar.pos.data.local.entity.PriceHistoryEntity
 import com.senabar.pos.data.local.entity.ProductEntity
@@ -168,7 +170,13 @@ class PosRepository(
       isVoided = sale.status == SaleStatus.VOIDED,
       voidedBy = sale.voidedByName,
       voidReason = sale.voidReason,
-      overrideApprovedBy = sale.overrideApprovedBy
+      overrideApprovedBy = sale.overrideApprovedBy,
+      saleStatus = sale.status,
+      orderType = sale.orderType,
+      roomNumber = sale.roomNumber,
+      holdApproverName = sale.holdApproverName,
+      holdExpiresAtMillis = sale.holdExpiresAt,
+      settledByManagerName = sale.settledByManagerName
     )
   }
 
@@ -279,6 +287,10 @@ class PosRepository(
         }
       }
 
+      if (db.roomDao().countRooms() == 0) {
+        db.roomDao().insertAllIgnore(RoomCatalogSeed.defaultRooms(nowMillis))
+      }
+
       val staffCount = 1 + extraStaff.size
       appendAuditEntry(
         actionType = AuditActionType.BRANCH_SETUP,
@@ -289,7 +301,7 @@ class PosRepository(
         actorRole = UserRole.MANAGER.displayName,
         summary = "Venue '${branch.businessName} - ${branch.branchName}' (${branch.businessType}) initialized",
         details = "Code: ${branch.branchCode} | Currency: KES | Starter Bar & Restaurant Menu: ${if (seedStarterCatalog) "Included" else "Blank"} | Staff created: $staffCount",
-        reason = "Initial SENA-BAR v1.2 setup",
+        reason = "Initial SENA-BAR v2.0 setup",
         nowMillis = nowMillis
       )
     }
@@ -431,6 +443,7 @@ class PosRepository(
     discountKes: Double = 0.0,
     amountPaidKes: Double? = null,
     discountOverride: OverrideApproval? = null,
+    idempotencyKey: String? = null,
     nowMillis: Long = System.currentTimeMillis()
   ): SaleWithItems {
     enforceAndAuditPermission(actor, Permission.TAKE_ORDERS, nowMillis)
@@ -444,15 +457,34 @@ class PosRepository(
     val branch = branchDao.getBranch() ?: error("Venue branch is not configured.")
     val dateKey = KesFormatter.todayDateKey(nowMillis)
     val cleanTable = tableOrTab.trim().ifBlank { "Bar Counter" }
+    val normalizedIdempotencyKey = idempotencyKey?.trim()?.ifBlank { null }
+
+    // Coalesce duplicate productId entries cleanly before stock validation/deduction
+    val coalescedLines = LinkedHashMap<String, Double>()
+    for (line in cartLines) {
+      require(line.quantity > 0.0) { "Quantity must be greater than zero." }
+      coalescedLines[line.productId] = (coalescedLines[line.productId] ?: 0.0) + line.quantity
+    }
 
     return db.withTransaction {
+      if (normalizedIdempotencyKey != null) {
+        val existingSale = saleDao.getByIdempotencyKey(normalizedIdempotencyKey)
+        if (existingSale != null) {
+          return@withTransaction SaleWithItems(
+            sale = existingSale,
+            items = saleDao.getItemsForSale(existingSale.id)
+          )
+        }
+      }
+
       val saleId = UUID.randomUUID().toString()
       val nextSeq = saleDao.countSalesForDate(dateKey) + 1
-      val receiptNo = KesFormatter.generateReceiptNumber(
+      val baseReceipt = KesFormatter.generateReceiptNumber(
         branch.branchCode.ifBlank { branch.branchName },
         nextSeq,
         nowMillis
       )
+      val receiptNo = "$baseReceipt-${shortDeviceTag()}"
 
       val resolvedItems = mutableListOf<SaleItemEntity>()
       val stockMovements = mutableListOf<StockMovementEntity>()
@@ -460,15 +492,14 @@ class PosRepository(
       var subtotal = 0.0
       var hasKitchenItems = false
 
-      for (line in cartLines) {
-        require(line.quantity > 0.0) { "Quantity must be greater than zero." }
-        val product = productDao.getById(line.productId)
-          ?: error("Menu item not found: ${line.productId}")
+      for ((productId, qty) in coalescedLines) {
+        val product = productDao.getById(productId)
+          ?: error("Menu item not found: $productId")
         require(product.isActive) { "${product.name} is archived and cannot be ordered." }
         require(product.isAvailable) {
           "${product.name} is currently 86'd / Out of Stock in ${ProductStation.displayLabel(product.station)}."
         }
-        require(product.stockQty >= line.quantity) {
+        require(product.stockQty >= qty) {
           "Insufficient stock for ${product.name}. Available: ${KesFormatter.formatQty(product.stockQty)} ${product.unit}."
         }
 
@@ -476,7 +507,7 @@ class PosRepository(
           hasKitchenItems = true
         }
 
-        val lineTotal = product.sellingPriceKes * line.quantity
+        val lineTotal = product.sellingPriceKes * qty
         subtotal += lineTotal
 
         resolvedItems += SaleItemEntity(
@@ -486,13 +517,13 @@ class PosRepository(
           productName = product.name,
           station = product.station,
           unit = product.unit,
-          quantity = line.quantity,
+          quantity = qty,
           unitPriceKes = product.sellingPriceKes,
           buyingPriceSnapshotKes = product.buyingPriceKes,
           lineTotalKes = lineTotal
         )
 
-        val newStock = product.stockQty - line.quantity
+        val newStock = product.stockQty - qty
         updatedProducts += product.copy(stockQty = newStock, updatedAt = nowMillis)
         stockMovements += StockMovementEntity(
           id = UUID.randomUUID().toString(),
@@ -500,7 +531,7 @@ class PosRepository(
           productId = product.id,
           productName = product.name,
           type = StockMovementType.SALE_OUT,
-          qtyDelta = -line.quantity,
+          qtyDelta = -qty,
           stockBefore = product.stockQty,
           stockAfter = newStock,
           unitCostKes = product.buyingPriceKes,
@@ -545,7 +576,11 @@ class PosRepository(
         amountPaidKes = paidKes,
         balanceDueKes = balanceDue,
         overrideApprovedBy = overrideLabel,
-        status = SaleStatus.COMPLETED
+        status = SaleStatus.COMPLETED,
+        idempotencyKey = normalizedIdempotencyKey,
+        orderType = OrderType.COUNTER,
+        settledAt = nowMillis,
+        updatedAt = nowMillis
       )
 
       saleDao.insertSale(sale)
@@ -553,7 +588,7 @@ class PosRepository(
       updatedProducts.forEach { productDao.update(it) }
       stockMovements.forEach { stockMovementDao.insert(it) }
 
-      enqueueSync(SyncEntityType.SALE, sale.id, "APPEND", nowMillis)
+      enqueueSync(SyncEntityType.SALE, sale.id, "UPSERT", nowMillis)
       resolvedItems.forEach { enqueueSync(SyncEntityType.SALE_ITEM, it.id, "APPEND", nowMillis) }
       stockMovements.forEach { enqueueSync(SyncEntityType.STOCK_MOVEMENT, it.id, "APPEND", nowMillis) }
       updatedProducts.forEach { enqueueSync(SyncEntityType.PRODUCT, it.id, "UPSERT", nowMillis) }
@@ -1118,6 +1153,7 @@ class PosRepository(
       )
       creditPaymentDao.insert(payment)
       enqueueSync(SyncEntityType.SALE, sale.id, "UPSERT", nowMillis)
+      enqueueSync(SyncEntityType.TAB_PAYMENT, payment.id, "APPEND", nowMillis)
 
       val remaining = (sale.balanceDueKes - applied).coerceAtLeast(0.0)
       appendAuditEntry(
@@ -1427,6 +1463,7 @@ class PosRepository(
     enforceAndAuditPermission(actor, Permission.MANAGE_BRANCH_AND_SYNC, nowMillis)
     val branchId = branchDao.getBranch()?.branchId ?: "SYNC"
     db.withTransaction {
+      // Kept local-only in sync_queue so logging a completed sync never triggers an infinite Sync(1) loop
       appendAuditEntry(
         actionType = AuditActionType.SYNC_COMPLETED,
         entityType = SyncEntityType.BRANCH_SUMMARY,
@@ -1437,7 +1474,8 @@ class PosRepository(
         summary = summary,
         details = details,
         reason = "",
-        nowMillis = nowMillis
+        nowMillis = nowMillis,
+        enqueueToSync = false
       )
     }
   }
@@ -1568,7 +1606,8 @@ class PosRepository(
     summary: String,
     details: String,
     reason: String,
-    nowMillis: Long
+    nowMillis: Long,
+    enqueueToSync: Boolean = true
   ) {
     val latest = auditDao.getLatest()
     val seqNo = (latest?.seqNo ?: 0L) + 1L
@@ -1605,7 +1644,9 @@ class PosRepository(
       entryHash = entryHash
     )
     auditDao.insert(entry)
-    enqueueSync(SyncEntityType.AUDIT_LOG, entry.id, "APPEND", nowMillis)
+    if (enqueueToSync) {
+      enqueueSync(SyncEntityType.AUDIT_LOG, entry.id, "APPEND", nowMillis)
+    }
   }
 
   private suspend fun enqueueSync(
@@ -1614,14 +1655,32 @@ class PosRepository(
     operation: String,
     nowMillis: Long
   ) {
+    val existing = syncQueueDao.findPendingOrFailedByEntity(entityType, entityId)
+    if (existing.isNotEmpty()) {
+      val primary = existing.first()
+      val mergedOp = if (primary.operation == "UPSERT" || operation == "UPSERT") "UPSERT" else operation
+      syncQueueDao.updateQueuePayload(primary.queueId, mergedOp, primary.payloadJson, nowMillis)
+      if (existing.size > 1) {
+        syncQueueDao.markCoalesced(existing.drop(1).map { it.queueId }, nowMillis)
+      }
+      return
+    }
     syncQueueDao.enqueue(
       SyncQueueEntity(
         entityType = entityType,
         entityId = entityId,
         operation = operation,
-        createdAt = nowMillis
+        createdAt = nowMillis,
+        updatedAt = nowMillis
       )
     )
+  }
+
+  private fun shortDeviceTag(): String {
+    val cleaned = deviceId.uppercase().filter { it.isLetterOrDigit() }
+    val hash = (deviceId.hashCode() and 0xFFFF).toString(36).uppercase().padStart(3, '0').takeLast(3)
+    val prefix = cleaned.take(2).ifBlank { "DV" }
+    return "$prefix$hash"
   }
 
   private fun summarizePermissions(role: UserRole, p: TaskPermissions): String = when (role) {

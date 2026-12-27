@@ -6,14 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.People
@@ -54,9 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +64,7 @@ import com.senabar.pos.core.security.Permission
 import com.senabar.pos.core.security.UserRole
 import com.senabar.pos.data.local.entity.KitchenStatus
 import com.senabar.pos.ui.SenaBarViewModel
+import com.senabar.pos.ui.components.BrandLogo
 import com.senabar.pos.ui.components.ReceiptPreviewDialog
 import com.senabar.pos.ui.screens.audit.AuditTrailScreen
 import com.senabar.pos.ui.screens.auth.PinLoginScreen
@@ -74,6 +72,7 @@ import com.senabar.pos.ui.screens.inventory.InventoryScreen
 import com.senabar.pos.ui.screens.kitchen.KitchenDisplayScreen
 import com.senabar.pos.ui.screens.pos.PosScreen
 import com.senabar.pos.ui.screens.reports.ReportsScreen
+import com.senabar.pos.ui.screens.rooms.RoomsScreen
 import com.senabar.pos.ui.screens.sales.SalesHistoryScreen
 import com.senabar.pos.ui.screens.settings.BranchSyncScreen
 import com.senabar.pos.ui.screens.setup.BranchSetupScreen
@@ -94,6 +93,7 @@ class MainActivity : ComponentActivity() {
 private enum class AppDestination(val label: String, val icon: ImageVector) {
   POS("POS", Icons.Default.PointOfSale),
   KITCHEN("Kitchen", Icons.Default.Restaurant),
+  ROOMS("Rooms", Icons.Default.Hotel),
   STOCK("Menu", Icons.Default.Inventory2),
   SALES("Sales", Icons.AutoMirrored.Filled.ReceiptLong),
   REPORTS("Reports", Icons.Default.Assessment),
@@ -115,6 +115,13 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
   val cart by vm.cart.collectAsState()
   val allSales by vm.allSales.collectAsState()
   val kitchenOrders by vm.kitchenOrders.collectAsState()
+  val rooms by vm.rooms.collectAsState()
+  val activeBookings by vm.activeBookings.collectAsState()
+  val allBookings by vm.allBookings.collectAsState()
+  val heldAndUnpaidBills by vm.heldAndUnpaidBills.collectAsState()
+  val selectedPosRoomBooking by vm.selectedPosRoomBooking.collectAsState()
+  val isCheckingOut by vm.isCheckingOut.collectAsState()
+  val liveClockMillis by vm.liveClockMillis.collectAsState()
   val expenses by vm.expenses.collectAsState()
   val auditTrail by vm.auditTrail.collectAsState()
   val dailyReport by vm.dailyReport.collectAsState()
@@ -183,27 +190,30 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
   val canManageUsers = AuthorizationGuard.hasPermission(user, Permission.MANAGE_USERS)
   val canManageSync = AuthorizationGuard.hasPermission(user, Permission.MANAGE_BRANCH_AND_SYNC)
   val canTakeOrders = AuthorizationGuard.hasPermission(user, Permission.TAKE_ORDERS)
+  val canBookRooms = AuthorizationGuard.hasPermission(user, Permission.BOOK_ROOMS)
+  val canManageInventory = user.isManager || user.isSupervisor
 
-  // 4-Role Navigation: Manager, Supervisor & Waiter can all initiate orders in POS; Chef starts on KDS
+  // 4-Role Navigation: Independent Rooms tab sits cleanly beside POS & Kitchen (<= 5 bottom tabs)
   val bottomTabs = remember(user.role) {
     when (user.role) {
       UserRole.MANAGER -> listOf(
         AppDestination.POS,
         AppDestination.KITCHEN,
-        AppDestination.STOCK,
+        AppDestination.ROOMS,
         AppDestination.SALES,
         AppDestination.REPORTS
       )
       UserRole.SUPERVISOR -> listOf(
         AppDestination.POS,
         AppDestination.KITCHEN,
-        AppDestination.STOCK,
+        AppDestination.ROOMS,
         AppDestination.SALES,
         AppDestination.REPORTS
       )
       UserRole.WAITER -> listOf(
         AppDestination.POS,
         AppDestination.KITCHEN,
+        AppDestination.ROOMS,
         AppDestination.SALES,
         AppDestination.REPORTS
       )
@@ -219,6 +229,7 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
   var showMoreMenu by remember { mutableStateOf(false) }
 
   if ((currentDest == AppDestination.POS && !canTakeOrders) ||
+    (currentDest == AppDestination.ROOMS && !canBookRooms) ||
     (currentDest == AppDestination.AUDIT && !canViewAudit) ||
     (currentDest == AppDestination.USERS && !canManageUsers) ||
     (currentDest == AppDestination.SYNC && !canManageSync)
@@ -236,6 +247,8 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
     }
   }
 
+  val occupiedRoomsBadgeCount = activeBookings.size
+
   Scaffold(
     snackbarHost = { SnackbarHost(snackbarHostState) },
     topBar = {
@@ -246,12 +259,9 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
         ),
         title = {
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-              painter = painterResource(id = R.drawable.brand_logo),
-              contentDescription = "SENA-BAR Logo",
-              modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
+            BrandLogo(
+              size = 32.dp,
+              cornerRadius = 8.dp
             )
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -294,12 +304,36 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
             }
           }
 
-          if (canManageUsers || canManageSync || canViewAudit) {
+          if (canManageInventory) {
+            IconButton(onClick = {
+              vm.touchActivity()
+              currentDest = AppDestination.STOCK
+            }) {
+              Icon(
+                Icons.Default.Inventory2,
+                contentDescription = "Menu & Stock Inventory",
+                tint = if (currentDest == AppDestination.STOCK) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface
+              )
+            }
+          }
+
+          if (canManageInventory || canManageUsers || canManageSync || canViewAudit) {
             Box {
               IconButton(onClick = { showMoreMenu = true }) {
                 Icon(Icons.Default.Security, contentDescription = "Management Menu")
               }
               DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                if (canManageInventory) {
+                  DropdownMenuItem(
+                    text = { Text("Menu & Stock Inventory") },
+                    leadingIcon = { Icon(Icons.Default.Inventory2, contentDescription = null) },
+                    onClick = {
+                      showMoreMenu = false
+                      currentDest = AppDestination.STOCK
+                    }
+                  )
+                }
                 if (canViewAudit) {
                   DropdownMenuItem(
                     text = { Text("Immutable Audit Trail") },
@@ -356,16 +390,26 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
               currentDest = dest
             },
             icon = {
-              if (dest == AppDestination.KITCHEN && activeKitchenBadgeCount > 0) {
-                BadgedBox(
-                  badge = {
-                    Badge { Text(activeKitchenBadgeCount.toString(), maxLines = 1, softWrap = false) }
+              when {
+                dest == AppDestination.KITCHEN && activeKitchenBadgeCount > 0 -> {
+                  BadgedBox(
+                    badge = {
+                      Badge { Text(activeKitchenBadgeCount.toString(), maxLines = 1, softWrap = false) }
+                    }
+                  ) {
+                    Icon(dest.icon, contentDescription = label)
                   }
-                ) {
-                  Icon(dest.icon, contentDescription = label)
                 }
-              } else {
-                Icon(dest.icon, contentDescription = label)
+                dest == AppDestination.ROOMS && occupiedRoomsBadgeCount > 0 -> {
+                  BadgedBox(
+                    badge = {
+                      Badge { Text(occupiedRoomsBadgeCount.toString(), maxLines = 1, softWrap = false) }
+                    }
+                  ) {
+                    Icon(dest.icon, contentDescription = label)
+                  }
+                }
+                else -> Icon(dest.icon, contentDescription = label)
               }
             },
             label = {
@@ -393,9 +437,77 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
           branch = activeBranch,
           products = products,
           cart = cart,
+          activeBookings = activeBookings,
+          selectedRoomBooking = selectedPosRoomBooking,
+          heldAndUnpaidBills = heldAndUnpaidBills,
+          isCheckingOut = isCheckingOut,
+          liveClockMillis = liveClockMillis,
+          onSelectRoomBooking = { booking ->
+            if (booking != null) vm.selectRoomForPosOrder(booking) else vm.clearSelectedPosRoom()
+          },
           onAddToCart = vm::addToCart,
           onClearCart = vm::clearCart,
-          onCheckout = vm::checkoutCart
+          onCheckout = { method, tableOrTab, notes, ref, splitDetails, guestName, guestPhone, discount, paid, overridePin, overrideReason, idempotencyKey, onCompleted, onError ->
+            vm.checkoutCart(
+              paymentMethod = method,
+              tableOrTab = tableOrTab,
+              orderNotes = notes,
+              paymentRef = ref,
+              splitPaymentDetails = splitDetails,
+              customerName = guestName,
+              customerPhone = guestPhone,
+              discountKes = discount,
+              amountPaidKes = paid,
+              discountOverridePin = overridePin,
+              discountOverrideReason = overrideReason,
+              idempotencyKey = idempotencyKey,
+              onCompleted = onCompleted,
+              onError = onError
+            )
+          },
+          onHoldNewBill = { tableOrTab, guestName, guestPhone, notes, supervisorPin, idempotencyKey, onCompleted, onError ->
+            vm.createHeldBill(
+              tableOrTab = tableOrTab,
+              customerName = guestName,
+              customerPhone = guestPhone,
+              orderNotes = notes,
+              supervisorPin = supervisorPin,
+              idempotencyKey = idempotencyKey,
+              onCompleted = onCompleted,
+              onError = onError
+            )
+          },
+          onAddCartToHold = { saleId, notes, supervisorPin, onCompleted, onError ->
+            vm.addCartToHeldBill(
+              saleId = saleId,
+              orderNotes = notes,
+              supervisorPin = supervisorPin,
+              onCompleted = onCompleted,
+              onError = onError
+            )
+          },
+          onSettleHoldOrUnpaid = { saleId, method, ref, amountPaid, managerPin, reason, onCompleted, onError ->
+            vm.settleHeldOrUnpaidBill(
+              saleId = saleId,
+              paymentMethod = method,
+              paymentRef = ref,
+              amountPaidKes = amountPaid,
+              managerPinForUnpaid = managerPin,
+              managerReason = reason,
+              onCompleted = onCompleted,
+              onError = onError
+            )
+          },
+          onChargeCartToRoom = { bookingId, notes, idempotencyKey, onCompleted, onError ->
+            vm.chargeCartToRoom(
+              bookingId = bookingId,
+              orderNotes = notes,
+              idempotencyKey = idempotencyKey,
+              onCompleted = onCompleted,
+              onError = onError
+            )
+          },
+          onRefreshHoldExpiry = vm::refreshHoldExpiry
         )
 
         AppDestination.KITCHEN -> KitchenDisplayScreen(
@@ -404,6 +516,22 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
           products = products,
           onUpdateTicketStatus = vm::updateKitchenOrderStatus,
           onToggleItemAvailability = vm::toggleItemAvailability
+        )
+
+        AppDestination.ROOMS -> RoomsScreen(
+          user = user,
+          rooms = rooms,
+          activeBookings = activeBookings,
+          allBookings = allBookings,
+          onCreateBooking = vm::createBooking,
+          onLoadFolioItems = vm::loadBookingFolioItems,
+          onOpenPosForRoom = { booking ->
+            vm.selectRoomForPosOrder(booking)
+            currentDest = AppDestination.POS
+          },
+          onCheckoutBooking = vm::checkoutBooking,
+          onCancelBooking = vm::cancelBooking,
+          onSaveFacilityRoom = vm::saveFacilityRoom
         )
 
         AppDestination.STOCK -> InventoryScreen(
@@ -421,9 +549,24 @@ private fun SenaBarPosRoot(vm: SenaBarViewModel = viewModel()) {
         AppDestination.SALES -> SalesHistoryScreen(
           user = user,
           sales = allSales,
+          heldAndUnpaidBills = heldAndUnpaidBills,
+          isCheckingOut = isCheckingOut,
+          liveClockMillis = liveClockMillis,
           onViewReceipt = vm::openReceipt,
           onVoidSale = vm::voidSale,
-          onRecordTabPayment = vm::recordTabPayment
+          onRecordTabPayment = vm::recordTabPayment,
+          onSettleHoldOrUnpaid = { saleId, method, ref, amountPaid, managerPin, reason, onCompleted, onError ->
+            vm.settleHeldOrUnpaidBill(
+              saleId = saleId,
+              paymentMethod = method,
+              paymentRef = ref,
+              amountPaidKes = amountPaid,
+              managerPinForUnpaid = managerPin,
+              managerReason = reason,
+              onCompleted = onCompleted,
+              onError = onError
+            )
+          }
         )
 
         AppDestination.REPORTS -> ReportsScreen(

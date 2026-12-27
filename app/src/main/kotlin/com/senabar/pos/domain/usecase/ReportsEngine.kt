@@ -117,7 +117,9 @@ data class ManagerAnalyticsReport(
 )
 
 /**
- * 4-Role Gated Reports Engine for SENA-BAR v1.2:
+ * 4-Role Gated Reports Engine for SENA-BAR v2.0:
+ * - Only `SaleStatus.COMPLETED` sales count toward paid revenue/COGS (HELD, UNPAID, and ROOM_OPEN
+ *   are excluded from paid Cash/M-Pesa/Card totals until formally settled).
  * - CHEF_KITCHEN: Blocked from all sales & financial reports.
  * - WAITER: Strictly scoped to TODAY's own shift sales only.
  * - SUPERVISOR: Shift & Staff Operations Report (no buying costs / net profit secrets).

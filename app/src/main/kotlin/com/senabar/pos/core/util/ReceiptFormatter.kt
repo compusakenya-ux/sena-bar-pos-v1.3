@@ -47,7 +47,13 @@ object ReceiptFormatter {
     val isVoided: Boolean = false,
     val voidedBy: String? = null,
     val voidReason: String? = null,
-    val overrideApprovedBy: String? = null
+    val overrideApprovedBy: String? = null,
+    val saleStatus: String = "COMPLETED",
+    val orderType: String = "COUNTER",
+    val roomNumber: String? = null,
+    val holdApproverName: String? = null,
+    val holdExpiresAtMillis: Long? = null,
+    val settledByManagerName: String? = null
   )
 
   fun formatPlainText(data: ReceiptData): String = buildString {
@@ -65,6 +71,29 @@ object ReceiptFormatter {
       if (!data.voidedBy.isNullOrBlank()) appendLine("Voided By: ${data.voidedBy}")
       if (!data.voidReason.isNullOrBlank()) appendLine("Reason:    ${data.voidReason}")
       appendLine(divider)
+    } else when (data.saleStatus.uppercase()) {
+      "HELD" -> {
+        appendLine("*** HELD BILL — NOT PAID ***")
+        if (!data.holdApproverName.isNullOrBlank()) appendLine("Supervisor: ${data.holdApproverName}")
+        if (data.holdExpiresAtMillis != null) {
+          appendLine("Hold Limit: ${KesFormatter.formatTimestamp(data.holdExpiresAtMillis)}")
+        }
+        appendLine(divider)
+      }
+      "UNPAID" -> {
+        appendLine("*** EXPIRED UNPAID (>3H) — MANAGER SETTLEMENT ONLY ***")
+        if (!data.holdApproverName.isNullOrBlank()) appendLine("Held By Sup: ${data.holdApproverName}")
+        appendLine(divider)
+      }
+      "ROOM_OPEN" -> {
+        val rmLabel = data.roomNumber?.takeIf { it.isNotBlank() } ?: data.tableOrTab
+        appendLine("*** CHARGED TO ROOM #$rmLabel — ACCRUED FOLIO ***")
+        appendLine("Payable at Room Check-Out")
+        appendLine(divider)
+      }
+    }
+    if (!data.settledByManagerName.isNullOrBlank() && data.saleStatus.equals("COMPLETED", ignoreCase = true)) {
+      appendLine("Manager Settlement: ${data.settledByManagerName}")
     }
     appendLine("Receipt #: ${data.receiptNo}")
     appendLine("Date:      ${KesFormatter.formatTimestamp(data.timestampMillis)}")
@@ -163,14 +192,41 @@ object ReceiptFormatter {
       """.trimIndent()
     }
 
-    val voidedBanner = if (data.isVoided) {
-      """
-      <div style="border:2px solid #DC2626;color:#DC2626;padding:8px;text-align:center;font-weight:bold;margin:8px 0;border-radius:6px;">
-        VOIDED / CANCELLED ORDER<br/>
-        <small>By: ${esc(data.voidedBy.orEmpty())} &mdash; ${esc(data.voidReason.orEmpty())}</small>
-      </div>
-      """.trimIndent()
-    } else ""
+    val statusBanner = when {
+      data.isVoided -> """
+        <div style="border:2px solid #DC2626;color:#DC2626;padding:8px;text-align:center;font-weight:bold;margin:8px 0;border-radius:6px;">
+          VOIDED / CANCELLED ORDER<br/>
+          <small>By: ${esc(data.voidedBy.orEmpty())} &mdash; ${esc(data.voidReason.orEmpty())}</small>
+        </div>
+        """.trimIndent()
+      data.saleStatus.equals("HELD", ignoreCase = true) -> """
+        <div style="border:2px solid #D97706;background:#FEF3C7;color:#92400E;padding:8px;text-align:center;font-weight:bold;margin:8px 0;border-radius:6px;">
+          HELD BILL &mdash; NOT PAID<br/>
+          <small>Supervisor: ${esc(data.holdApproverName.orEmpty())}${if (data.holdExpiresAtMillis != null) " &bull; Expires: ${esc(KesFormatter.formatTimestamp(data.holdExpiresAtMillis))}" else ""}</small>
+        </div>
+        """.trimIndent()
+      data.saleStatus.equals("UNPAID", ignoreCase = true) -> """
+        <div style="border:2px solid #DC2626;background:#FEE2E2;color:#991B1B;padding:8px;text-align:center;font-weight:bold;margin:8px 0;border-radius:6px;">
+          EXPIRED UNPAID (&gt;3H) &mdash; MANAGER SETTLEMENT ONLY<br/>
+          <small>Requires Manager credentials to complete payment</small>
+        </div>
+        """.trimIndent()
+      data.saleStatus.equals("ROOM_OPEN", ignoreCase = true) -> {
+        val rmLabel = data.roomNumber?.takeIf { it.isNotBlank() } ?: data.tableOrTab
+        """
+        <div style="border:2px solid #0F766E;background:#CCFBF1;color:#115E59;padding:8px;text-align:center;font-weight:bold;margin:8px 0;border-radius:6px;">
+          CHARGED TO ROOM #${esc(rmLabel)} &mdash; ACCRUED FOLIO<br/>
+          <small>Accrued to guest room folio for settlement at check-out</small>
+        </div>
+        """.trimIndent()
+      }
+      !data.settledByManagerName.isNullOrBlank() -> """
+        <div style="border:1px solid #15803D;background:#DCFCE7;color:#14532D;padding:6px;text-align:center;font-weight:bold;margin:8px 0;border-radius:6px;">
+          Manager Settlement Approved By: ${esc(data.settledByManagerName)}
+        </div>
+        """.trimIndent()
+      else -> ""
+    }
 
     return """
       <!DOCTYPE html>
@@ -199,7 +255,7 @@ object ReceiptFormatter {
         ${if (data.kraPin.isNotBlank()) "<p class='meta'>KRA PIN: ${esc(data.kraPin)}</p>" else ""}
         ${if (data.tillOrPaybill.isNotBlank()) "<p class='meta'>M-Pesa Till/Paybill: ${esc(data.tillOrPaybill)}</p>" else ""}
         <hr />
-        $voidedBanner
+        $statusBanner
         <div class="meta">
           <div><strong>Receipt #:</strong> ${esc(data.receiptNo)}</div>
           <div><strong>Date:</strong> ${esc(KesFormatter.formatTimestamp(data.timestampMillis))}</div>

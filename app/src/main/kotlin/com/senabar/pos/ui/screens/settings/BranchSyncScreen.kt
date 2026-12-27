@@ -189,7 +189,7 @@ fun BranchSyncScreen(
               val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "SENA-BAR v1.2 Backup - ${branch.branchName}")
+                putExtra(Intent.EXTRA_SUBJECT, "SENA-BAR v2.0 Backup - ${branch.branchName}")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
               }
               context.startActivity(Intent.createChooser(shareIntent, "Export CSV Backup to Drive / Email / WhatsApp"))

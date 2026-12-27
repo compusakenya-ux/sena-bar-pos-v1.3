@@ -21,7 +21,10 @@ import com.senabar.pos.data.local.entity.BranchConfigEntity
 import com.senabar.pos.data.local.entity.ExpenseEntity
 import com.senabar.pos.data.local.entity.PriceHistoryEntity
 import com.senabar.pos.data.local.entity.ProductEntity
+import com.senabar.pos.data.local.entity.RoomBookingEntity
+import com.senabar.pos.data.local.entity.RoomEntity
 import com.senabar.pos.data.local.entity.SaleEntity
+import com.senabar.pos.data.local.entity.SaleItemEntity
 import com.senabar.pos.data.local.entity.StockMovementEntity
 import com.senabar.pos.data.local.entity.UserEntity
 import com.senabar.pos.data.sync.GoogleAuthResult
@@ -29,9 +32,11 @@ import com.senabar.pos.data.sync.SyncWorker
 import com.senabar.pos.domain.repository.CartLineInput
 import com.senabar.pos.domain.repository.DefaultStaffSetup
 import com.senabar.pos.domain.repository.KitchenOrderTicket
+import com.senabar.pos.domain.repository.SaleWithItems
 import com.senabar.pos.domain.usecase.DailySalesReport
 import com.senabar.pos.domain.usecase.ManagerAnalyticsReport
 import com.senabar.pos.domain.usecase.ShiftOperationsReport
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,6 +64,8 @@ enum class PendingGoogleAction {
 class SenaBarViewModel(application: Application) : AndroidViewModel(application) {
   private val app = application as SenaBarPosApp
   private val repo = app.repository
+  private val roomsRepo = app.roomsRepository
+  private val holdRepo = app.holdBillRepository
   private val reports = app.reportsEngine
   private val session = app.sessionManager
 
@@ -89,6 +96,18 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
   val openTabs: StateFlow<List<SaleEntity>> = repo.observeOpenTabs()
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+  val rooms: StateFlow<List<RoomEntity>> = roomsRepo.observeAllRooms()
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+  val activeBookings: StateFlow<List<RoomBookingEntity>> = roomsRepo.observeActiveBookings()
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+  val allBookings: StateFlow<List<RoomBookingEntity>> = roomsRepo.observeAllBookings()
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+  val heldAndUnpaidBills: StateFlow<List<SaleWithItems>> = holdRepo.observeHeldAndUnpaidBills()
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
   val expenses: StateFlow<List<ExpenseEntity>> = repo.observeExpenses()
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -100,6 +119,15 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
 
   private val _cart = MutableStateFlow<List<CartItem>>(emptyList())
   val cart: StateFlow<List<CartItem>> = _cart.asStateFlow()
+
+  private val _selectedPosRoomBooking = MutableStateFlow<RoomBookingEntity?>(null)
+  val selectedPosRoomBooking: StateFlow<RoomBookingEntity?> = _selectedPosRoomBooking.asStateFlow()
+
+  private val _isCheckingOut = MutableStateFlow(false)
+  val isCheckingOut: StateFlow<Boolean> = _isCheckingOut.asStateFlow()
+
+  private val _liveClockMillis = MutableStateFlow(System.currentTimeMillis())
+  val liveClockMillis: StateFlow<Long> = _liveClockMillis.asStateFlow()
 
   private val _activeReceipt = MutableStateFlow<ReceiptFormatter.ReceiptData?>(null)
   val activeReceipt: StateFlow<ReceiptFormatter.ReceiptData?> = _activeReceipt.asStateFlow()
@@ -131,7 +159,25 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
   init {
     viewModelScope.launch {
       repo.getBranch()
+      runCatching { roomsRepo.ensureRoomsSeeded() }
+      runCatching {
+        val expired = holdRepo.expireOverdueHeldBills()
+        if (expired > 0) SyncWorker.triggerImmediate(app)
+      }
       _branchLoaded.value = true
+    }
+
+    // 15-second live ticker: refreshes countdown timers & auto-expires overdue (>3h) HOLD bills -> UNPAID
+    viewModelScope.launch {
+      while (true) {
+        delay(15_000L)
+        val now = System.currentTimeMillis()
+        _liveClockMillis.value = now
+        val expired = runCatching { holdRepo.expireOverdueHeldBills(now) }.getOrDefault(0)
+        if (expired > 0) {
+          SyncWorker.triggerImmediate(app)
+        }
+      }
     }
   }
 
@@ -188,7 +234,7 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
         session.signIn(manager)
         refreshReports()
       }.onSuccess {
-        _statusMessage.value = "SENA-BAR v1.2 configured! Welcome, $managerName."
+        _statusMessage.value = "SENA-BAR v2.0 configured! Welcome, $managerName."
       }.onFailure {
         _statusMessage.value = it.localizedMessage ?: "Failed to save venue setup."
       }
@@ -224,6 +270,7 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
 
   fun lockSession() {
     _cart.value = emptyList()
+    _selectedPosRoomBooking.value = null
     _dailyReport.value = null
     _shiftReport.value = null
     _managerReport.value = null
@@ -278,54 +325,62 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
     amountPaidKes: Double?,
     discountOverridePin: String? = null,
     discountOverrideReason: String = "Counter discount",
+    idempotencyKey: String? = null,
     onCompleted: () -> Unit = {},
     onError: (String) -> Unit = {}
   ) {
+    if (_isCheckingOut.value) return
     val actor = currentUser.value ?: return
     val lines = _cart.value.map { CartLineInput(it.product.id, it.quantity) }
     if (lines.isEmpty()) return
+    _isCheckingOut.value = true
     session.touchActivity()
 
     viewModelScope.launch {
-      runCatching {
-        var overrideApproval: OverrideApproval? = null
-        if (discountKes > 0.0 && AuthorizationGuard.requiresOverrideFor(actor, Permission.APPLY_DISCOUNT)) {
-          val pin = discountOverridePin.orEmpty()
-          overrideApproval = repo.verifySupervisorOrManagerOverride(
-            actor = actor,
-            approverPin = pin,
-            permission = Permission.APPLY_DISCOUNT,
-            reason = discountOverrideReason.ifBlank { "Discount KES ${KesFormatter.formatCompact(discountKes)}" }
-          ) ?: throw SecurityException("Invalid Supervisor or Manager PIN for discount override.")
-        }
+      try {
+        runCatching {
+          var overrideApproval: OverrideApproval? = null
+          if (discountKes > 0.0 && AuthorizationGuard.requiresOverrideFor(actor, Permission.APPLY_DISCOUNT)) {
+            val pin = discountOverridePin.orEmpty()
+            overrideApproval = repo.verifySupervisorOrManagerOverride(
+              actor = actor,
+              approverPin = pin,
+              permission = Permission.APPLY_DISCOUNT,
+              reason = discountOverrideReason.ifBlank { "Discount KES ${KesFormatter.formatCompact(discountKes)}" }
+            ) ?: throw SecurityException("Invalid Supervisor or Manager PIN for discount override.")
+          }
 
-        val completed = repo.completeSale(
-          actor = actor,
-          cartLines = lines,
-          paymentMethod = paymentMethod,
-          tableOrTab = tableOrTab,
-          orderNotes = orderNotes,
-          paymentRef = paymentRef,
-          splitPaymentDetails = splitPaymentDetails,
-          customerName = customerName,
-          customerPhone = customerPhone,
-          discountKes = discountKes,
-          amountPaidKes = amountPaidKes,
-          discountOverride = overrideApproval
-        )
-        _cart.value = emptyList()
-        _activeReceipt.value = repo.buildReceiptData(completed.sale.id)
-        refreshReports()
-        SyncWorker.triggerImmediate(app)
-        completed
-      }.onSuccess {
-        val kitchenNote = if (it.sale.kitchenStatus != "NONE") " • Sent to Kitchen KDS" else ""
-        _statusMessage.value = "Order ${it.sale.receiptNo} (${it.sale.tableOrTab}) recorded$kitchenNote"
-        onCompleted()
-      }.onFailure { err ->
-        val msg = err.localizedMessage ?: "Could not complete order."
-        _statusMessage.value = msg
-        onError(msg)
+          val completed = repo.completeSale(
+            actor = actor,
+            cartLines = lines,
+            paymentMethod = paymentMethod,
+            tableOrTab = tableOrTab,
+            orderNotes = orderNotes,
+            paymentRef = paymentRef,
+            splitPaymentDetails = splitPaymentDetails,
+            customerName = customerName,
+            customerPhone = customerPhone,
+            discountKes = discountKes,
+            amountPaidKes = amountPaidKes,
+            discountOverride = overrideApproval,
+            idempotencyKey = idempotencyKey
+          )
+          _cart.value = emptyList()
+          _activeReceipt.value = repo.buildReceiptData(completed.sale.id)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+          completed
+        }.onSuccess {
+          val kitchenNote = if (it.sale.kitchenStatus != "NONE") " • Sent to Kitchen KDS" else ""
+          _statusMessage.value = "Order ${it.sale.receiptNo} (${it.sale.tableOrTab}) recorded$kitchenNote"
+          onCompleted()
+        }.onFailure { err ->
+          val msg = err.localizedMessage ?: "Could not complete order."
+          _statusMessage.value = msg
+          onError(msg)
+        }
+      } finally {
+        _isCheckingOut.value = false
       }
     }
   }
@@ -337,38 +392,46 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
     }
   }
 
+  suspend fun loadSaleWithItems(saleId: String): SaleWithItems? = repo.getSaleWithItems(saleId)
+
   fun voidSale(
     saleId: String,
     reason: String,
     overridePin: String? = null,
     onDone: (Boolean, String?) -> Unit = { _, _ -> }
   ) {
+    if (_isCheckingOut.value) return
     val actor = currentUser.value ?: return
+    _isCheckingOut.value = true
     session.touchActivity()
     viewModelScope.launch {
-      runCatching {
-        val approval: OverrideApproval? =
-          if (AuthorizationGuard.requiresOverrideFor(actor, Permission.APPROVE_VOID_OR_REFUND)) {
-            val pin = overridePin.orEmpty()
-            repo.verifySupervisorOrManagerOverride(
-              actor = actor,
-              approverPin = pin,
-              permission = Permission.APPROVE_VOID_OR_REFUND,
-              reason = reason
-            ) ?: throw SecurityException("Invalid Supervisor or Manager PIN. Void rejected.")
-          } else null
+      try {
+        runCatching {
+          val approval: OverrideApproval? =
+            if (AuthorizationGuard.requiresOverrideFor(actor, Permission.APPROVE_VOID_OR_REFUND)) {
+              val pin = overridePin.orEmpty()
+              repo.verifySupervisorOrManagerOverride(
+                actor = actor,
+                approverPin = pin,
+                permission = Permission.APPROVE_VOID_OR_REFUND,
+                reason = reason
+              ) ?: throw SecurityException("Invalid Supervisor or Manager PIN. Void rejected.")
+            } else null
 
-        val voided = repo.voidSale(actor, saleId, reason, approval)
-        refreshReports()
-        SyncWorker.triggerImmediate(app)
-        voided
-      }.onSuccess {
-        _statusMessage.value = "Order ${it.receiptNo} voided. Stock restored & logged in Audit Trail."
-        onDone(true, null)
-      }.onFailure { err ->
-        val msg = err.localizedMessage ?: "Failed to void order."
-        _statusMessage.value = msg
-        onDone(false, msg)
+          val voided = repo.voidSale(actor, saleId, reason, approval)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+          voided
+        }.onSuccess {
+          _statusMessage.value = "Order ${it.receiptNo} voided. Stock restored & logged in Audit Trail."
+          onDone(true, null)
+        }.onFailure { err ->
+          val msg = err.localizedMessage ?: "Failed to void order."
+          _statusMessage.value = msg
+          onDone(false, msg)
+        }
+      } finally {
+        _isCheckingOut.value = false
       }
     }
   }
@@ -380,17 +443,354 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
     paymentRef: String,
     note: String
   ) {
+    if (_isCheckingOut.value) return
     val actor = currentUser.value ?: return
+    _isCheckingOut.value = true
     session.touchActivity()
     viewModelScope.launch {
-      runCatching {
-        repo.recordTabPayment(actor, saleId, amountKes, paymentMethod, paymentRef, note)
-        refreshReports()
+      try {
+        runCatching {
+          repo.recordTabPayment(actor, saleId, amountKes, paymentMethod, paymentRef, note)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+        }.onSuccess {
+          _statusMessage.value = "Tab payment of ${KesFormatter.format(amountKes)} recorded."
+        }.onFailure {
+          _statusMessage.value = it.localizedMessage ?: "Failed to record tab payment."
+        }
+      } finally {
+        _isCheckingOut.value = false
+      }
+    }
+  }
+
+  // ==================== HOLD BILLS (<= 3H) & EXPIRED UNPAID SETTLEMENT ====================
+
+  fun refreshHoldExpiry() {
+    viewModelScope.launch {
+      val now = System.currentTimeMillis()
+      _liveClockMillis.value = now
+      val expired = runCatching { holdRepo.expireOverdueHeldBills(now) }.getOrDefault(0)
+      if (expired > 0) {
         SyncWorker.triggerImmediate(app)
-      }.onSuccess {
-        _statusMessage.value = "Tab payment of ${KesFormatter.format(amountKes)} recorded."
-      }.onFailure {
-        _statusMessage.value = it.localizedMessage ?: "Failed to record tab payment."
+        _statusMessage.value = "$expired held bill(s) exceeded 3 hours and are now UNPAID (Manager unlock required)."
+      }
+    }
+  }
+
+  fun createHeldBill(
+    tableOrTab: String,
+    customerName: String,
+    customerPhone: String,
+    orderNotes: String,
+    supervisorPin: String,
+    idempotencyKey: String? = null,
+    onCompleted: () -> Unit = {},
+    onError: (String) -> Unit = {}
+  ) {
+    if (_isCheckingOut.value) return
+    val actor = currentUser.value ?: return
+    val lines = _cart.value.map { CartLineInput(it.product.id, it.quantity) }
+    if (lines.isEmpty()) return
+    _isCheckingOut.value = true
+    session.touchActivity()
+
+    viewModelScope.launch {
+      try {
+        runCatching {
+          val held = holdRepo.createHeldBill(
+            actor = actor,
+            cartLines = lines,
+            tableOrTab = tableOrTab,
+            customerName = customerName,
+            customerPhone = customerPhone,
+            orderNotes = orderNotes,
+            supervisorPin = supervisorPin,
+            idempotencyKey = idempotencyKey
+          )
+          _cart.value = emptyList()
+          _activeReceipt.value = repo.buildReceiptData(held.sale.id)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+          held
+        }.onSuccess {
+          _statusMessage.value = "Held bill ${it.sale.receiptNo} (${it.sale.tableOrTab}) opened (max 3h). Ready for next order."
+          onCompleted()
+        }.onFailure { err ->
+          val msg = err.localizedMessage ?: "Could not place bill on HOLD."
+          _statusMessage.value = msg
+          onError(msg)
+        }
+      } finally {
+        _isCheckingOut.value = false
+      }
+    }
+  }
+
+  fun addCartToHeldBill(
+    saleId: String,
+    orderNotes: String = "",
+    supervisorPin: String,
+    onCompleted: () -> Unit = {},
+    onError: (String) -> Unit = {}
+  ) {
+    if (_isCheckingOut.value) return
+    val actor = currentUser.value ?: return
+    val lines = _cart.value.map { CartLineInput(it.product.id, it.quantity) }
+    if (lines.isEmpty()) return
+    _isCheckingOut.value = true
+    session.touchActivity()
+
+    viewModelScope.launch {
+      try {
+        runCatching {
+          val updated = holdRepo.addItemsToHeldBill(
+            actor = actor,
+            saleId = saleId,
+            additionalCartLines = lines,
+            orderNotes = orderNotes,
+            supervisorPin = supervisorPin
+          )
+          _cart.value = emptyList()
+          _activeReceipt.value = repo.buildReceiptData(updated.sale.id)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+          updated
+        }.onSuccess {
+          _statusMessage.value = "Added items to held bill ${it.sale.receiptNo} (Total: ${KesFormatter.format(it.sale.totalKes)})."
+          onCompleted()
+        }.onFailure { err ->
+          val msg = err.localizedMessage ?: "Could not add items to held bill."
+          _statusMessage.value = msg
+          onError(msg)
+        }
+      } finally {
+        _isCheckingOut.value = false
+      }
+    }
+  }
+
+  fun settleHeldOrUnpaidBill(
+    saleId: String,
+    paymentMethod: String,
+    paymentRef: String = "",
+    splitPaymentDetails: String = "",
+    amountPaidKes: Double,
+    managerPinForUnpaid: String? = null,
+    managerReason: String = "",
+    onCompleted: () -> Unit = {},
+    onError: (String) -> Unit = {}
+  ) {
+    if (_isCheckingOut.value) return
+    val actor = currentUser.value ?: return
+    _isCheckingOut.value = true
+    session.touchActivity()
+
+    viewModelScope.launch {
+      try {
+        runCatching {
+          val settled = holdRepo.settleHeldOrUnpaidBill(
+            actor = actor,
+            saleId = saleId,
+            paymentMethod = paymentMethod,
+            paymentRef = paymentRef,
+            splitPaymentDetails = splitPaymentDetails,
+            amountPaidKes = amountPaidKes,
+            managerPinForUnpaid = managerPinForUnpaid,
+            managerReason = managerReason
+          )
+          _activeReceipt.value = repo.buildReceiptData(settled.sale.id)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+          settled
+        }.onSuccess {
+          val mgrNote = it.sale.settledByManagerName?.let { name -> " (Manager: $name)" } ?: ""
+          _statusMessage.value = "Bill ${it.sale.receiptNo} settled for ${KesFormatter.format(it.sale.totalKes)}$mgrNote."
+          onCompleted()
+        }.onFailure { err ->
+          val msg = err.localizedMessage ?: "Failed to settle bill."
+          _statusMessage.value = msg
+          onError(msg)
+        }
+      } finally {
+        _isCheckingOut.value = false
+      }
+    }
+  }
+
+  // ==================== FACILITY ROOMS & GUEST FOLIO ORDERS ====================
+
+  fun selectRoomForPosOrder(booking: RoomBookingEntity) {
+    session.touchActivity()
+    _selectedPosRoomBooking.value = booking
+  }
+
+  fun clearSelectedPosRoom() {
+    session.touchActivity()
+    _selectedPosRoomBooking.value = null
+  }
+
+  suspend fun createBooking(
+    guestName: String,
+    idNumber: String,
+    roomId: String,
+    checkInMillis: Long,
+    checkOutMillis: Long,
+    occupants: Int,
+    pricePerNightKes: Double,
+    notes: String
+  ): Result<RoomBookingEntity> {
+    val actor = currentUser.value ?: return Result.failure(SecurityException("No active staff session."))
+    session.touchActivity()
+    return runCatching {
+      val booking = roomsRepo.createBooking(
+        actor = actor,
+        guestName = guestName,
+        idNumber = idNumber,
+        roomId = roomId,
+        checkInMillis = checkInMillis,
+        checkOutMillis = checkOutMillis,
+        occupants = occupants,
+        pricePerNightKes = pricePerNightKes,
+        notes = notes
+      )
+      SyncWorker.triggerImmediate(app)
+      _statusMessage.value = "Room ${booking.roomNumber} booked for ${booking.guestName} (${booking.nights} night(s))."
+      booking
+    }.onFailure {
+      _statusMessage.value = it.localizedMessage ?: "Failed to create room booking."
+    }
+  }
+
+  suspend fun saveFacilityRoom(
+    roomId: String?,
+    roomNumber: String,
+    roomName: String,
+    briefDescription: String,
+    roomType: String,
+    maxOccupants: Int,
+    pricePerNightKes: Double,
+    status: String
+  ): Result<RoomEntity> {
+    val actor = currentUser.value ?: return Result.failure(SecurityException("No active staff session."))
+    session.touchActivity()
+    return runCatching {
+      val saved = roomsRepo.saveFacilityRoom(
+        actor = actor,
+        roomId = roomId,
+        roomNumber = roomNumber,
+        roomName = roomName,
+        briefDescription = briefDescription,
+        roomType = roomType,
+        maxOccupants = maxOccupants,
+        pricePerNightKes = pricePerNightKes,
+        status = status
+      )
+      SyncWorker.triggerImmediate(app)
+      _statusMessage.value = "Room ${saved.roomNumber} (${saved.roomName}) saved."
+      saved
+    }.onFailure {
+      _statusMessage.value = it.localizedMessage ?: "Failed to save room."
+    }
+  }
+
+  suspend fun loadBookingFolioItems(bookingId: String): List<SaleItemEntity> =
+    roomsRepo.getBookingFolioItems(bookingId)
+
+  suspend fun checkoutBooking(
+    bookingId: String,
+    paymentMethod: String,
+    paymentRef: String,
+    amountPaidKes: Double,
+    notes: String
+  ): Result<RoomBookingEntity> {
+    val actor = currentUser.value ?: return Result.failure(SecurityException("No active staff session."))
+    session.touchActivity()
+    return runCatching {
+      val checkedOut = roomsRepo.checkoutAndSettleBooking(
+        actor = actor,
+        bookingId = bookingId,
+        paymentMethod = paymentMethod,
+        paymentRef = paymentRef,
+        amountPaidKes = amountPaidKes,
+        notes = notes
+      )
+      if (_selectedPosRoomBooking.value?.bookingId == bookingId) {
+        _selectedPosRoomBooking.value = null
+      }
+      checkedOut.folioSaleId?.let { saleId ->
+        _activeReceipt.value = repo.buildReceiptData(saleId)
+      }
+      refreshReports()
+      SyncWorker.triggerImmediate(app)
+      _statusMessage.value = "Room ${checkedOut.roomNumber} checked out & settled (${KesFormatter.format(checkedOut.grandTotalKes)})."
+      checkedOut
+    }.onFailure {
+      _statusMessage.value = it.localizedMessage ?: "Failed to check out room."
+    }
+  }
+
+  suspend fun cancelBooking(
+    bookingId: String,
+    reason: String
+  ): Result<RoomBookingEntity> {
+    val actor = currentUser.value ?: return Result.failure(SecurityException("No active staff session."))
+    session.touchActivity()
+    return runCatching {
+      val cancelled = roomsRepo.cancelBooking(actor, bookingId, reason)
+      if (_selectedPosRoomBooking.value?.bookingId == bookingId) {
+        _selectedPosRoomBooking.value = null
+      }
+      refreshReports()
+      SyncWorker.triggerImmediate(app)
+      _statusMessage.value = "Booking for Room ${cancelled.roomNumber} cancelled. Room is now AVAILABLE."
+      cancelled
+    }.onFailure {
+      _statusMessage.value = it.localizedMessage ?: "Failed to cancel booking."
+    }
+  }
+
+  fun chargeCartToRoom(
+    bookingId: String,
+    orderNotes: String = "",
+    idempotencyKey: String? = null,
+    onCompleted: () -> Unit = {},
+    onError: (String) -> Unit = {}
+  ) {
+    if (_isCheckingOut.value) return
+    val actor = currentUser.value ?: return
+    val lines = _cart.value.map { CartLineInput(it.product.id, it.quantity) }
+    if (lines.isEmpty()) return
+    _isCheckingOut.value = true
+    session.touchActivity()
+
+    viewModelScope.launch {
+      try {
+        runCatching {
+          val saleWithItems = roomsRepo.chargeBarKitchenOrderToRoom(
+            actor = actor,
+            bookingId = bookingId,
+            cartLines = lines,
+            orderNotes = orderNotes,
+            idempotencyKey = idempotencyKey
+          )
+          _cart.value = emptyList()
+          _activeReceipt.value = repo.buildReceiptData(saleWithItems.sale.id)
+          refreshReports()
+          SyncWorker.triggerImmediate(app)
+          saleWithItems
+        }.onSuccess {
+          val rm = it.sale.roomNumber.orEmpty()
+          val kdsNote = if (it.sale.kitchenStatus != "NONE") " • Sent to Kitchen KDS" else ""
+          _statusMessage.value = "Charged to Room #$rm folio (Accrued: ${KesFormatter.format(it.sale.totalKes)})$kdsNote"
+          onCompleted()
+        }.onFailure { err ->
+          val msg = err.localizedMessage ?: "Could not charge order to room."
+          _statusMessage.value = msg
+          onError(msg)
+        }
+      } finally {
+        _isCheckingOut.value = false
       }
     }
   }
@@ -685,11 +1085,13 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun startCreateGoogleBranchSheet() {
+    if (_isSyncing.value) return
     pendingGoogleAction = PendingGoogleAction.CREATE_BRANCH_SHEET
     requestGoogleAuth()
   }
 
   fun startLinkExistingSheet(spreadsheetId: String) {
+    if (_isSyncing.value) return
     if (spreadsheetId.isBlank()) {
       _statusMessage.value = "Please paste a valid Google Spreadsheet ID."
       return
@@ -700,6 +1102,7 @@ class SenaBarViewModel(application: Application) : AndroidViewModel(application)
   }
 
   fun startSyncNow() {
+    if (_isSyncing.value) return
     pendingGoogleAction = PendingGoogleAction.SYNC_NOW
     requestGoogleAuth()
   }

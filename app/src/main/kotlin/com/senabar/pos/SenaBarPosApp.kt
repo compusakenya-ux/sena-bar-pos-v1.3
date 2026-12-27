@@ -7,15 +7,22 @@ import com.senabar.pos.data.local.SenaBarDatabase
 import com.senabar.pos.data.sync.CsvBackupExporter
 import com.senabar.pos.data.sync.GoogleAuthManager
 import com.senabar.pos.data.sync.GoogleDriveSheetsClient
+import com.senabar.pos.data.sync.HoldExpiryWorker
 import com.senabar.pos.data.sync.SyncEngine
 import com.senabar.pos.data.sync.SyncWorker
+import com.senabar.pos.domain.repository.HoldBillRepository
 import com.senabar.pos.domain.repository.PosRepository
+import com.senabar.pos.domain.repository.RoomsRepository
 import com.senabar.pos.domain.usecase.ReportsEngine
 
 class SenaBarPosApp : Application() {
   lateinit var database: SenaBarDatabase
     private set
   lateinit var repository: PosRepository
+    private set
+  lateinit var roomsRepository: RoomsRepository
+    private set
+  lateinit var holdBillRepository: HoldBillRepository
     private set
   lateinit var reportsEngine: ReportsEngine
     private set
@@ -35,6 +42,8 @@ class SenaBarPosApp : Application() {
     database = SenaBarDatabase.getInstance(this)
     val deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "SENA-BAR POS" }
     repository = PosRepository(database, deviceId = deviceLabel)
+    roomsRepository = RoomsRepository(database, deviceId = deviceLabel)
+    holdBillRepository = HoldBillRepository(database, deviceId = deviceLabel)
     reportsEngine = ReportsEngine(database)
     sessionManager = SessionManager()
     googleAuthManager = GoogleAuthManager(this)
@@ -43,5 +52,6 @@ class SenaBarPosApp : Application() {
     csvBackupExporter = CsvBackupExporter(this, database)
 
     SyncWorker.schedulePeriodic(this)
+    HoldExpiryWorker.schedulePeriodic(this)
   }
 }
