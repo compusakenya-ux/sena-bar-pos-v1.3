@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SENA-BAR v2.0 — Technical Installation &amp; Configuration Guide</title>
+<link rel="stylesheet" href="assets/guide.css">
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<div class="cover">
+  <div class="art" style="background-image:url('assets/cover-technical.jpg')"></div>
+  <div class="shade"></div>
+  <div class="content">
+    <div class="brand">
+      <div class="logo"><img src="assets/brand_logo.png" alt="Sena-Bar Logo"></div>
+      <div>
+        <div class="appname">Sena-Bar <span class="verbadge">v2.0</span></div>
+        <div class="appsub">Bar, Restaurant &amp; Rooms POS</div>
+      </div>
+    </div>
+    <div class="kicker">Guide 1 of 2 &nbsp;•&nbsp; For Installers &amp; IT Administrators</div>
+    <h1>Technical Installation<br>&amp; Configuration Guide</h1>
+    <div class="sub">USB / ADB installation • Phone-to-phone APK sharing • Google Cloud test project • Google Sheets &amp; Drive sync • Email setup</div>
+  </div>
+  <div class="meta">
+    <div><b>Application</b>Sena-Bar v2.0 (build 3)<br>Bar, Restaurant &amp; Rooms POS</div>
+    <div><b>Developer</b>Poughkeepsie Limited<br>Mikindani, Mombasa – Kenya</div>
+    <div><b>Release</b>December 2026</div>
+  </div>
+</div>
+
+<div class="page">
+<!-- ======================= FRONT MATTER ======================= -->
+<h1>About This Guide</h1>
+<table class="docinfo">
+  <tr><td>App name</td><td><b>SENA-BAR</b> — Bar, Restaurant &amp; Rooms Point-of-Sale (POS)</td></tr>
+  <tr><td>Version</td><td><b>2.0</b> (Android <code>versionName 2.0</code>, <code>versionCode 3</code>)</td></tr>
+  <tr><td>Release date</td><td><b>December 2026</b></td></tr>
+  <tr><td>Developer</td><td><b>Poughkeepsie Limited</b>, Mikindani, Mombasa – Kenya — “Poughkeepsie Limited – All Rights Reserved”</td></tr>
+  <tr><td>Support</td><td>For Support call Tel: <b>0751-374-375 / 011-710-5385</b></td></tr>
+  <tr><td>Android package ID</td><td><code>com.senabar.pos</code></td></tr>
+  <tr><td>Supported Android</td><td>Android 8.0 (Oreo, API 26) up to Android 16 (API 36). Phones and tablets.</td></tr>
+  <tr><td>Who should read this</td><td>Installers, IT support, venue owners setting up a new device or branch</td></tr>
+  <tr><td>Companion document</td><td><i>Guide 2 — SENA-BAR v2.0 User Guide</i> (for Managers, Supervisors, Waiters and Chefs)</td></tr>
+</table>
+
+<div class="callout note"><b>How to read this guide</b>Each part is a complete task. Follow the parts in order the first time. Numbered green circles are steps you do; coloured boxes are tips, notes and warnings. Text like <code>this</code> is something you type; <span class="btn">this</span> is a button you tap or click.</div>
+
+<h2>Contents</h2>
+<div class="toc"><ol>
+  <li><a href="#p1">Before You Start (Checklist)</a></li>
+  <li><a href="#p2">Prepare the Android Device</a></li>
+  <li><a href="#p3">Connect the Phone to the PC via USB</a></li>
+  <li><a href="#p4">Install with install-via-adb.ps1</a></li>
+  <li><a href="#p5">Share the APK Phone-to-Phone (Xender, Quick Share, etc.)</a></li>
+  <li><a href="#p6">First Launch — Branch Setup Wizard</a></li>
+  <li><a href="#p7">Google Cloud (GCP) Test Project Setup</a></li>
+  <li><a href="#p8">Sync to Google Sheets &amp; Google Drive</a></li>
+  <li><a href="#p9">Email Configuration</a></li>
+  <li><a href="#p10">Upgrades, Backups &amp; Security</a></li>
+  <li><a href="#p11">Troubleshooting</a></li>
+  <li><a href="#p12">Quick Reference Card</a></li>
+</ol></div>
+
+<h2>The Big Picture</h2>
+<div class="flow"><span>Windows PC</span><i>→ USB / ADB →</i><span>Device 1 (Counter)</span><i>→ Xender / Quick Share →</i><span>Device 2, 3… (Waiter, KDS)</span><i>→ Wi-Fi / Data →</i><span>Google Sheets &amp; Drive</span></div>
+<p>SENA-BAR is <b>offline-first</b>: every sale is saved on the device in a local database first. Internet is only needed for the optional Google Sheets / Drive backup. The app does <b>not</b> use Firebase and needs no paid cloud services.</p>
+
+<!-- ======================= PART 1 ======================= -->
+<section class="chapter" id="p1">
+<h1><span class="chapno">1</span>Before You Start</h1>
+<h2>1.1 What you need</h2>
+<table class="grid">
+  <tr><th style="width:30%">Item</th><th>Details</th></tr>
+  <tr><td>Windows PC / laptop</td><td>Windows 10 or 11 with PowerShell 5.1 (built in).</td></tr>
+  <tr><td>Java (JDK 17+)</td><td>Easiest: install <b>Android Studio</b> — the script automatically uses its bundled Java at <code>C:\Program Files\Android\Android Studio\jbr</code>.</td></tr>
+  <tr><td>Android SDK Platform-Tools (ADB)</td><td>Installed with Android Studio (<code>%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe</code>) or download “SDK Platform-Tools for Windows” from developer.android.com.</td></tr>
+  <tr><td>SENA-BAR project folder</td><td>e.g. <code>C:\Users\&lt;you&gt;\…\Sena-barv2</code> containing <code>gradlew.bat</code> and the <code>scripts</code> folder.</td></tr>
+  <tr><td>USB <b>data</b> cable</td><td>A cable that supports data, not a “charge-only” cable. Use the phone’s original cable if possible.</td></tr>
+  <tr><td>Android device(s)</td><td>Android 8.0 or newer, at least ~150 MB free storage. Tablets are recommended for the counter and kitchen.</td></tr>
+  <tr><td>Google account (optional)</td><td>The venue owner’s Gmail / Google Workspace account — only if you will enable cloud sync.</td></tr>
+  <tr><td>Internet (optional)</td><td>Needed for the first Gradle build (downloads libraries) and for Google sync. Daily selling works offline.</td></tr>
+</table>
+
+<h2>1.2 Pre-installation checklist</h2>
+<ul class="checklist">
+  <li>Android Studio (or JDK 17 + Platform-Tools) installed on the PC</li>
+  <li>Device charged above 50% and screen lock PIN known</li>
+  <li>Developer Options and USB Debugging enabled (Part 2)</li>
+  <li>Venue details ready: business name, type, branch name &amp; code, location, phone, M-Pesa Till/Paybill, KRA PIN (optional)</li>
+  <li>Manager’s full name and a 4–6 digit PIN chosen</li>
+  <li>Names and PINs for Supervisor, Waiter(s) and Chef (optional at setup)</li>
+  <li>Owner’s Gmail address (for Google Cloud “Test users”, Part 7)</li>
+</ul>
+</section>
+
+<!-- ======================= PART 2 ======================= -->
+<section class="chapter" id="p2">
+<h1><span class="chapno">2</span>Prepare the Android Device</h1>
+<p>Android hides installer options until you turn on <b>Developer Options</b>. Do this once per device.</p>
+<h2>2.1 Turn on Developer Options</h2>
+<ol class="steps">
+  <li>Open <b>Settings → About phone</b> (on some phones: <b>Settings → About phone → Software information</b>).</li>
+  <li>Find <b>Build number</b> (Xiaomi: <b>MIUI / HyperOS version</b>; Tecno/Infinix: <b>Build number</b>) and tap it <b>7 times</b>.</li>
+  <li>Enter your screen lock PIN if asked. You will see <i>“You are now a developer!”</i>.</li>
+</ol>
+<h2>2.2 Turn on USB Debugging</h2>
+<ol class="steps">
+  <li>Open <b>Settings → System → Developer options</b> (Xiaomi: <b>Settings → Additional settings → Developer options</b>).</li>
+  <li>Switch ON <b>USB debugging</b> and confirm <span class="btn">OK</span>.</li>
+  <li>Brand-specific extras (enable if you see them):</li>
+</ol>
+<table class="grid">
+  <tr><th style="width:28%">Brand</th><th>Extra settings</th></tr>
+  <tr><td>Xiaomi / Redmi / Poco</td><td>Turn ON <b>Install via USB</b> and <b>USB debugging (Security settings)</b>. These may require a Mi account and a SIM card in the phone.</td></tr>
+  <tr><td>Tecno / Infinix / Itel</td><td>Turn ON <b>USB debugging</b>; accept the RSA fingerprint prompt when you plug in. Some models also have <b>Verify apps over USB</b> — turn it OFF if installation is blocked.</td></tr>
+  <tr><td>Samsung</td><td>If <b>Auto Blocker</b> (Settings → Security and privacy) is on, turn it OFF during installation — it blocks USB commands and unknown apps.</td></tr>
+  <tr><td>Oppo / Realme / Vivo</td><td>Turn ON <b>Disable permission monitoring</b> (if present) and allow <b>Install via USB</b>.</td></tr>
+</table>
+<div class="callout warn"><b>Security</b>After installation is finished on a production device you may switch <b>USB debugging</b> OFF again. Leave it ON only on devices you will update often via USB.</div>
+
+<h2>2.3 Allow installing from other apps (for Part 5)</h2>
+<p>If the APK will reach this device through Xender, Quick Share, WhatsApp or a file manager, Android asks you once to allow that app to install apps: <b>Settings → Apps → Special app access → Install unknown apps → [Xender / Files / Chrome] → Allow from this source</b>. You can also simply follow the prompt that appears when you tap the APK.</p>
+</section>
+
+<!-- ======================= PART 3 ======================= -->
+<section class="chapter" id="p3">
+<h1><span class="chapno">3</span>Connect the Phone to the PC via USB</h1>
+<ol class="steps">
+  <li>Unlock the phone and keep the screen ON.</li>
+  <li>Plug the USB data cable into the PC and the phone.</li>
+  <li>Pull down the notification shade, tap <b>“Charging this device via USB”</b> and choose <b>File transfer / Android Auto</b> (MTP). This also helps Windows load the right driver.</li>
+  <li>A pop-up <b>“Allow USB debugging?”</b> appears showing the PC’s RSA key fingerprint. Tick <b>Always allow from this computer</b> and tap <span class="btn">Allow</span>.</li>
+  <li>On the PC, open <b>PowerShell</b> and confirm the device is visible:
+<pre><code>adb devices</code></pre>
+  You should see a serial number followed by the word <code>device</code>:
+<pre><code>List of devices attached
+R58N12ABCDE     device</code></pre></li>
+</ol>
+<table class="grid">
+  <tr><th style="width:26%">What you see</th><th>Meaning &amp; fix</th></tr>
+  <tr><td><code>device</code></td><td>Ready. Go to Part 4.</td></tr>
+  <tr><td><code>unauthorized</code></td><td>The RSA prompt was not accepted. Unlock the phone, re-plug the cable, tap <b>Allow</b>. If no prompt appears: Developer options → <b>Revoke USB debugging authorizations</b>, then re-plug.</td></tr>
+  <tr><td><code>offline</code></td><td>Run <code>adb kill-server</code> then <code>adb devices</code>. Try another USB port (preferably directly on the PC, not a hub).</td></tr>
+  <tr><td>Empty list</td><td>Charge-only cable, USB mode not set, or missing driver. Try another cable; install the <b>Google USB Driver</b> (Android Studio → SDK Manager → SDK Tools) or the phone maker’s USB driver.</td></tr>
+  <tr><td>“adb is not recognized”</td><td>ADB is not on PATH. The install script finds it automatically; for manual use run it by full path: <code>&amp; "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices</code></td></tr>
+</table>
+<div class="callout tip"><b>Several devices at once?</b>You can connect more than one device. Note each serial number from <code>adb devices</code> — you will pass it to the script with <code>-DeviceSerial</code>.</div>
+</section>
+
+<!-- ======================= PART 4 ======================= -->
+<section class="chapter" id="p4">
+<h1><span class="chapno">4</span>Install with <code>scripts\install-via-adb.ps1</code></h1>
+<p>The script does everything in one go: it finds Java, <b>builds</b> the APK with Gradle, finds ADB, checks that a USB device is authorized, <b>installs</b> (or upgrades) SENA-BAR and <b>launches</b> it on the device.</p>
+
+<h2>4.1 Run the script</h2>
+<ol class="steps">
+  <li>Open File Explorer, go to the project folder (e.g. <code>Sena-barv2</code>).</li>
+  <li><b>Option A – double-click</b> <code>scripts\install-via-adb.bat</code>. It runs the PowerShell script with the correct permissions and pauses at the end so you can read the result.</li>
+  <li><b>Option B – PowerShell</b>: click the address bar, type <code>powershell</code>, press <kbd>Enter</kbd>, then run:
+<pre><code>.\scripts\install-via-adb.ps1</code></pre>
+  If Windows blocks the script (“running scripts is disabled”), run it this way instead:
+<pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\install-via-adb.ps1</code></pre></li>
+  <li>Wait. The <b>first build takes 3–10 minutes</b> (Gradle downloads libraries). Later builds take under a minute.</li>
+  <li>When you see <b>“Done! Complete the Bar &amp; Restaurant Branch Setup Wizard on the device.”</b> the app is open on the phone. Continue with Part 6.</li>
+</ol>
+
+<h2>4.2 Script options</h2>
+<table class="grid">
+  <tr><th style="width:30%">Option</th><th>What it does</th><th style="width:30%">Example</th></tr>
+  <tr><td><code>-Variant debug</code> (default)</td><td>Builds <code>app\build\outputs\apk\debug\app-debug.apk</code>, signed automatically with the PC’s debug key. Best for testing / pilot venues.</td><td><code>.\scripts\install-via-adb.ps1</code></td></tr>
+  <tr><td><code>-Variant release</code></td><td>Builds <code>app-release-unsigned.apk</code>. <b>Must be signed</b> before it can be installed (see 4.5).</td><td><code>… -Variant release -BuildOnly</code></td></tr>
+  <tr><td><code>-DeviceSerial &lt;serial&gt;</code></td><td>Installs to one specific device when several are connected.</td><td><code>… -DeviceSerial R58N12ABCDE</code></td></tr>
+  <tr><td><code>-BuildOnly</code></td><td>Builds the APK and stops — no device needed. Use this to produce an APK for sharing (Part 5).</td><td><code>… -BuildOnly</code></td></tr>
+</table>
+
+<h2>4.3 What the script does, step by step</h2>
+<table class="grid">
+  <tr><th style="width:6%">#</th><th style="width:30%">Stage</th><th>Detail / message shown</th></tr>
+  <tr><td>1</td><td>Find Java</td><td>If <code>JAVA_HOME</code> is empty, uses Android Studio’s JBR → <i>“Using Android Studio JBR…”</i>. Otherwise stops with an error asking you to install JDK 17+.</td></tr>
+  <tr><td>2</td><td>Build APK</td><td>Runs <code>gradlew.bat :app:assembleDebug</code> (or <code>assembleRelease</code>) → <i>“APK built successfully: …”</i></td></tr>
+  <tr><td>3</td><td>Find ADB</td><td>Searches PATH, then <code>%ANDROID_HOME%\platform-tools</code>, then <code>%LOCALAPPDATA%\Android\Sdk\platform-tools</code>.</td></tr>
+  <tr><td>4</td><td>Check device</td><td>Runs <code>adb devices</code>. If no authorized device is found it prints a 4-point checklist and exits (code 1).</td></tr>
+  <tr><td>5</td><td>Install</td><td><code>adb install -r</code> — the <code>-r</code> flag <b>replaces</b> an existing install and <b>keeps all sales data</b>.</td></tr>
+  <tr><td>6</td><td>Launch</td><td>Opens SENA-BAR on the device automatically.</td></tr>
+</table>
+<div class="callout note"><b>Note on on-screen text</b>The script’s console messages still say “SENA-BAR v1.2” — this is only a label inside the script. The APK that is built and installed is <b>v2.0 (build 3)</b>; confirm in <b>Settings → Apps → SENA-BAR v2.0 → App details</b>.</div>
+
+<h2>4.4 Installing a ready-made APK (no rebuild)</h2>
+<p>If you already have an APK (for example on a USB stick or from a colleague), install it directly:</p>
+<pre><code>adb install -r app\build\outputs\apk\debug\app-debug.apk
+# to a specific device:
+adb -s R58N12ABCDE install -r "D:\SENA-BAR-v2.0.apk"</code></pre>
+
+<h2>4.5 Production (release) builds — signing</h2>
+<p>For a multi-venue rollout use one permanent <b>release key</b>, so every device shares the same signature (required for upgrades and for Google sign-in, Part 7).</p>
+<pre><code># 1. Create a keystore once — KEEP IT SAFE and back it up
+&amp; "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v `
+  -keystore senabar-release.jks -alias senabar -keyalg RSA -keysize 2048 -validity 10000
+
+# 2. Build the unsigned release APK
+.\scripts\install-via-adb.ps1 -Variant release -BuildOnly
+
+# 3. Align and sign (build-tools folder version may differ)
+$bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0"
+&amp; "$bt\zipalign.exe" -p -f 4 app\build\outputs\apk\release\app-release-unsigned.apk SENA-BAR-v2.0.apk
+&amp; "$bt\apksigner.bat" sign --ks senabar-release.jks --ks-key-alias senabar SENA-BAR-v2.0.apk
+
+# 4. Install
+adb install -r SENA-BAR-v2.0.apk</code></pre>
+<div class="callout danger"><b>Do not mix signing keys</b>A device that has the <b>debug</b> build cannot be upgraded with a <b>release</b> build (error <code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code>). You would have to uninstall first, which <b>deletes all local data</b>. Export a CSV backup and sync first (Part 10).</div>
+</section>
+
+<!-- ======================= PART 5 ======================= -->
+<section class="chapter" id="p5">
+<h1><span class="chapno">5</span>Share the APK Phone-to-Phone</h1>
+<p>Once SENA-BAR is on one phone, you can copy it to other devices (waiter phones, kitchen tablet, second branch) <b>without a PC</b>, using a file-sharing app.</p>
+
+<h2>5.1 Get the APK onto the first phone</h2>
+<table class="grid">
+  <tr><th style="width:30%">Method</th><th>How</th></tr>
+  <tr><td>A. USB file copy</td><td>With the phone in <b>File transfer</b> mode, open <b>This PC → [Phone] → Internal storage → Download</b> in File Explorer and copy the APK (e.g. <code>app-debug.apk</code>, rename it <code>SENA-BAR-v2.0.apk</code>).</td></tr>
+  <tr><td>B. ADB push</td><td><code>adb push app\build\outputs\apk\debug\app-debug.apk /sdcard/Download/SENA-BAR-v2.0.apk</code></td></tr>
+  <tr><td>C. Already installed</td><td>Xender, SHAREit and similar apps can send the <b>installed</b> app directly from their <b>App</b> tab — no APK file needed.</td></tr>
+</table>
+
+<h2>5.2 Option 1 — Xender (works offline, no data used)</h2>
+<ol class="steps">
+  <li>Install <b>Xender</b> from Google Play on <b>both</b> phones. Allow the permissions it asks for (Location, Nearby devices, Files) — needed to create the direct Wi-Fi link.</li>
+  <li><b>Sending phone:</b> open Xender → tap <span class="btn">Send</span>. <b>Receiving phone:</b> tap <span class="btn">Receive</span>.</li>
+  <li>Connect: the sender shows a QR code; the receiver scans it (or tap the sender’s avatar on the radar).</li>
+  <li>On the sender, open the <b>App</b> tab and select <b>SENA-BAR v2.0</b> — or open the <b>Files</b> tab → <b>Download</b> and select <code>SENA-BAR-v2.0.apk</code>. Tap <span class="btn">Send</span>.</li>
+  <li>On the receiver, when the transfer finishes tap <span class="btn">Install</span> next to the file.</li>
+  <li>If Android says <i>“For your security, your phone is not allowed to install unknown apps from this source”</i>, tap <span class="btn ghost">Settings</span> → turn ON <b>Allow from this source</b> → go back.</li>
+  <li>If <b>Google Play Protect</b> shows <i>“Unsafe app blocked / App scan recommended”</i>, tap <span class="btn ghost">More details</span> → <span class="btn ghost">Install anyway</span>. This appears because SENA-BAR is distributed privately, not via Play Store.</li>
+  <li>Tap <span class="btn">Open</span>. The Branch Setup Wizard appears (Part 6).</li>
+</ol>
+
+<h2>5.3 Other transfer options</h2>
+<table class="grid">
+  <tr><th style="width:24%">App</th><th>Steps</th><th style="width:22%">Notes</th></tr>
+  <tr><td><b>Quick Share</b> (Files by Google / Samsung)</td><td>Open <b>Files</b> → Downloads → long-press the APK → <b>Share → Quick Share</b> → pick the nearby phone. Receiver taps <b>Accept</b>, then opens the file.</td><td>Built into most Android phones; offline, fast.</td></tr>
+  <tr><td><b>SHAREit / Zapya / Send Anywhere</b></td><td>Same as Xender: Send → choose App or File → connect → Receive → Install.</td><td>Offline P2P.</td></tr>
+  <tr><td><b>Bluetooth</b></td><td>Files → long-press APK → Share → Bluetooth → pair device → accept → open from <b>Downloads/Bluetooth</b>.</td><td>Slow (several minutes) but universal.</td></tr>
+  <tr><td><b>WhatsApp / Telegram</b></td><td>Attach as <b>Document</b> (not as media) → send to the staff member → receiver taps the file → Install.</td><td>Uses data; keep within trusted contacts.</td></tr>
+  <tr><td><b>Google Drive</b></td><td>Upload the APK, share the link with the device’s Google account, download &amp; open.</td><td>Good for remote branches.</td></tr>
+</table>
+
+<div class="callout warn"><b>Use the SAME APK everywhere</b>All devices in a venue should run the same version and be signed with the <b>same key</b>. A copied APK keeps its original signature, so Google sign-in works on every device whose SHA-1 is registered (Part 7). Never install builds from unknown sources.</div>
+<div class="callout tip"><b>Updating devices later</b>Send the newer APK the same way and tap <b>Update</b>. Android keeps the app’s data because the signature matches. Ask staff to finish open bills before updating.</div>
+</section>
+
+<!-- ======================= PART 6 ======================= -->
+<section class="chapter" id="p6">
+<h1><span class="chapno">6</span>First Launch — Branch Setup Wizard</h1>
+<p>On a brand-new installation SENA-BAR opens the <b>Bar &amp; Restaurant POS Setup</b> screen. Each device has its own local database, so run the wizard on every device.</p>
+<h3>Section 1 — Venue &amp; Branch Details</h3>
+<table class="grid">
+  <tr><th style="width:32%">Field</th><th>Example / rule</th></tr>
+  <tr><td>Business / Venue Name *</td><td>Sena Lounge &amp; Grill</td></tr>
+  <tr><td>Business Type</td><td>Bar &amp; Grill, Lounge &amp; Club, Sports Bar, Pub &amp; Restaurant, Hotel Bar</td></tr>
+  <tr><td>Branch Name * / Code</td><td>Westlands Main / WST — the branch name also names the Google Drive folder</td></tr>
+  <tr><td>Location / Town, Phone</td><td>Woodvale Grove, Westlands / 07XX XXX XXX</td></tr>
+  <tr><td>M-Pesa Till / Paybill</td><td>Printed on receipts and shown at checkout</td></tr>
+  <tr><td>KRA PIN (optional)</td><td>Printed on receipts</td></tr>
+</table>
+<h3>Section 2 — Initial Manager Account (Full Access)</h3>
+<p>Enter the <b>Manager Full Name</b>, a <b>Manager PIN (4–6 digits)</b> and <b>Confirm PIN</b>. Optionally tick <b>Load Kenyan Beers &amp; Restaurant Menu</b> to pre-load a starter menu (Tusker, White Cap, Balozi, Guinness, spirits &amp; tots, Dawa cocktail, Mbuzi Choma, Tilapia, Ugali, Chips &amp; bar bites, all priced in KES). Ten sample facility rooms are created automatically in the <b>Rooms</b> tab.</p>
+<h3>Section 3 — Quick Staff PINs (optional)</h3>
+<p>Add a Supervisor, Waiter and Chef/Kitchen name and PIN now, or later under <b>Staff</b>. Tap <span class="btn">Save Venue &amp; Launch SENA-BAR POS</span>.</p>
+<div class="callout tip"><b>Second and further devices</b>Use the <b>same venue details</b> on every device and recreate staff accounts with the same names. Then link all devices to one Google Sheet (Part 8.5) so the owner sees combined data.</div>
+</section>
+
+<!-- ======================= PART 7 ======================= -->
+<section class="chapter" id="p7">
+<h1><span class="chapno">7</span>Google Cloud (GCP) Test Project Setup</h1>
+<p>Google sync is <b>optional</b> and <b>free</b>. SENA-BAR signs in with Google Play Services, which identifies the app by its <b>package name + SHA-1 signing fingerprint</b>. You register these once in a Google Cloud project. No Firebase, no client secret in the app and no billing card are needed.</p>
+<div class="flow"><span>Get SHA-1</span><i>→</i><span>Create project</span><i>→</i><span>Enable Drive &amp; Sheets APIs</span><i>→</i><span>OAuth consent (Testing)</span><i>→</i><span>Add test users</span><i>→</i><span>Android OAuth client</span></div>
+
+<h2>7.1 Get the SHA-1 fingerprint of your signing key</h2>
+<p><b>Debug builds</b> (made by the install script on this PC):</p>
+<pre><code>&amp; "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v `
+  -keystore "$env:USERPROFILE\.android\debug.keystore" `
+  -alias androiddebugkey -storepass android -keypass android</code></pre>
+<p><b>Release builds</b>:</p>
+<pre><code>&amp; "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore senabar-release.jks -alias senabar</code></pre>
+<p><b>From any APK file</b> (useful for an APK you received):</p>
+<pre><code>&amp; "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs SENA-BAR-v2.0.apk</code></pre>
+<p>Copy the line <code>SHA1: AB:CD:12:…</code> (20 pairs of characters).</p>
+<div class="callout warn"><b>Each PC has a different debug key</b>If APKs were built on two different PCs, register <b>both</b> SHA-1 values (one Android client each). Devices running an unregistered build will fail to connect with a sign-in/“developer error”.</div>
+
+<h2>7.2 Create the Google Cloud project</h2>
+<ol class="steps">
+  <li>Go to <b>console.cloud.google.com</b> and sign in with the account that will <b>administer</b> the app (the developer or owner).</li>
+  <li>Accept the Terms of Service if prompted. Click the project picker (top bar) → <span class="btn">New Project</span>.</li>
+  <li>Project name: <code>SenaBar-POS-Test</code>. Organization: “No organization” is fine. Click <span class="btn">Create</span> and make sure the new project is selected in the top bar.</li>
+</ol>
+
+<h2>7.3 Enable the APIs</h2>
+<ol class="steps">
+  <li>Menu ☰ → <b>APIs &amp; Services → Library</b>.</li>
+  <li>Search <b>Google Drive API</b> → open → <span class="btn">Enable</span>.</li>
+  <li>Back to Library → search <b>Google Sheets API</b> → <span class="btn">Enable</span>.</li>
+</ol>
+
+<h2>7.4 Configure the OAuth consent screen (Google Auth Platform)</h2>
+<ol class="steps">
+  <li>Menu ☰ → <b>APIs &amp; Services → OAuth consent screen</b> (opens <b>Google Auth Platform</b>). Click <span class="btn">Get started</span>.</li>
+  <li><b>App information:</b> App name <code>SENA-BAR POS</code>; User support email = your email. <span class="btn">Next</span>.</li>
+  <li><b>Audience:</b> choose <b>External</b> (so each venue owner can use their own Gmail). <span class="btn">Next</span>.</li>
+  <li><b>Contact information:</b> developer email address. <span class="btn">Next</span> → agree to the policy → <span class="btn">Create</span>.</li>
+  <li>Open <b>Data Access → Add or remove scopes</b> and add exactly these three, then <span class="btn">Update</span> → <span class="btn">Save</span>:
+    <table class="grid">
+      <tr><th>Scope</th><th>Why SENA-BAR needs it</th></tr>
+      <tr><td><code>https://www.googleapis.com/auth/drive.file</code></td><td>Create the backup folder and files it owns (it cannot see the rest of the owner’s Drive).</td></tr>
+      <tr><td><code>https://www.googleapis.com/auth/spreadsheets</code></td><td>Create and update the branch Google Sheet.</td></tr>
+      <tr><td><code>https://www.googleapis.com/auth/userinfo.email</code></td><td>Show which Google account is connected.</td></tr>
+    </table></li>
+  <li>Open <b>Audience</b>. Leave <b>Publishing status = Testing</b>. Under <b>Test users</b> click <span class="btn">+ Add users</span> and add every venue owner’s Gmail address (up to 100). <span class="btn">Save</span>.</li>
+</ol>
+<div class="callout note"><b>About “Testing” mode</b>Only listed test users can connect; others get “Access blocked: app has not completed verification”. Users see an <i>“Google hasn’t verified this app”</i> screen — tap <b>Continue</b>. Google limits testing-mode authorizations to about <b>7 days</b>, so the Manager may occasionally need to tap <span class="btn">Sync Now</span> / reconnect and approve again. For a wide rollout, click <b>Publish app</b> and complete Google’s verification.</div>
+
+<h2>7.5 Create the Android OAuth client</h2>
+<ol class="steps">
+  <li>Google Auth Platform → <b>Clients</b> (or <b>APIs &amp; Services → Credentials → Create credentials → OAuth client ID</b>).</li>
+  <li>Application type: <b>Android</b>. Name: <code>SENA-BAR Android (debug PC-1)</code>.</li>
+  <li>Package name: <code>com.senabar.pos</code> (exactly).</li>
+  <li>SHA-1 certificate fingerprint: paste the value from 7.1. Click <span class="btn">Create</span>.</li>
+  <li>Repeat for every additional signing key (other PCs, release key).</li>
+</ol>
+<p>No client ID needs to be typed into the app — Google Play Services matches the installed APK automatically. Changes can take <b>5 minutes to a few hours</b> to take effect.</p>
+
+<h2>7.6 Project settings summary</h2>
+<table class="grid">
+  <tr><th style="width:38%">Setting</th><th>Value</th></tr>
+  <tr><td>Project</td><td>SenaBar-POS-Test (any name)</td></tr>
+  <tr><td>APIs enabled</td><td>Google Drive API, Google Sheets API</td></tr>
+  <tr><td>User type / status</td><td>External / Testing</td></tr>
+  <tr><td>Scopes</td><td>drive.file, spreadsheets, userinfo.email</td></tr>
+  <tr><td>Test users</td><td>Every venue owner’s Google account</td></tr>
+  <tr><td>Credential</td><td>OAuth client — Android — <code>com.senabar.pos</code> + SHA-1 (one per key)</td></tr>
+  <tr><td>Billing</td><td>Not required</td></tr>
+</table>
+</section>
+
+<!-- ======================= PART 8 ======================= -->
+<section class="chapter" id="p8">
+<h1><span class="chapno">8</span>Sync to Google Sheets &amp; Google Drive</h1>
+<h2>8.1 Connect the venue (Manager only)</h2>
+<ol class="steps">
+  <li>Make sure the device has internet (Wi-Fi or mobile data) and Google Play Services is up to date.</li>
+  <li>Sign in to SENA-BAR as the <span class="tag mgr">Manager</span>.</li>
+  <li>Tap the <b>shield (Management Menu)</b> icon at the top right → <b>Venue &amp; Google Sheets Sync</b>.</li>
+  <li>Tap <span class="btn">Connect &amp; Create Sheet</span>.</li>
+  <li>Choose the owner’s Google account (it must be a Test user). On “Google hasn’t verified this app” tap <b>Continue</b>, then <b>allow</b> the requested Drive and Sheets access.</li>
+  <li>You will see <i>“Google Sheet created &amp; synced”</i>. The card now shows <b>Linked: …</b>, <b>Google Account: owner@gmail.com</b>, <b>Drive Folder: SENA-BAR POS Backups/&lt;Branch&gt;</b>, pending records and <b>Last synced</b> time.</li>
+</ol>
+
+<h2>8.2 What gets created in Google Drive</h2>
+<p>A folder <code>SENA-BAR POS Backups/&lt;Branch Name&gt;</code> containing one multi-tab Google Sheet:</p>
+<table class="grid">
+  <tr><th style="width:26%">Sheet tab</th><th>Contents</th></tr>
+  <tr><td>BranchSummary</td><td>Venue profile and sync status</td></tr>
+  <tr><td>Users</td><td>Staff names, roles, active status (PINs are never uploaded in readable form)</td></tr>
+  <tr><td>Products</td><td>Menu items, category, station, prices, stock, 86 status</td></tr>
+  <tr><td>Sales</td><td>One row per order: receipt no., table/tab, waiter, totals, payment, order type (COUNTER / HOLD_BILL / ROOM_TAB), hold and settlement times (EAT)</td></tr>
+  <tr><td>SaleItems</td><td>Each line item of every order</td></tr>
+  <tr><td>StockMovements / PriceHistory</td><td>Restocks, stock takes, breakages, sales deductions; every price change with reason</td></tr>
+  <tr><td>Expenses</td><td>Petty-cash and venue expenses (including voided ones)</td></tr>
+  <tr><td>AuditLogs</td><td>The tamper-evident audit trail</td></tr>
+  <tr><td>Rooms / RoomBookings</td><td>Facility rooms and guest bookings with folio and checkout totals</td></tr>
+  <tr><td>TabPayments</td><td>Payments against tabs, held bills and room folios</td></tr>
+</table>
+
+<h2>8.3 How and when syncing happens</h2>
+<ul>
+  <li><b>Automatic:</b> every <b>15 minutes</b> in the background whenever the device is online, plus shortly after new activity.</li>
+  <li><b>Manual:</b> tap <span class="btn">Sync Now</span>. A <b>Sync (n)</b> chip in the top bar shows how many records are waiting.</li>
+  <li><b>Offline:</b> records queue safely on the device and upload when the connection returns.</li>
+  <li><b>No duplicates:</b> each record has a unique ID that is checked before writing, so retries never double a sale.</li>
+</ul>
+
+<h2>8.4 Find the Google Sheet ID</h2>
+<p>Open the Sheet in a browser. The ID is the long code between <code>/d/</code> and <code>/edit</code>:</p>
+<pre><code>https://docs.google.com/spreadsheets/d/<b style="color:#FDE68A">1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789</b>/edit#gid=0</code></pre>
+
+<h2>8.5 Link more devices at the same venue</h2>
+<ol class="steps">
+  <li>On the extra device (waiter phone, KDS tablet), sign in as Manager → <b>Venue &amp; Google Sheets Sync</b>.</li>
+  <li>Paste the ID into <b>Existing Google Sheet ID</b> and tap <span class="btn">Link</span>. Approve Google access with the same owner account.</li>
+  <li>Message: <i>“Linked to existing Google Sheet”</i>. That device now syncs into the same workbook.</li>
+</ol>
+<div class="callout note"><b>Important</b>Sync is a <b>one-way backup/report feed from each device to Google</b>. Devices do not pull each other’s sales through the Sheet; each device keeps its own local menu, stock and staff. Use the Sheet for owner-level, combined reporting.</div>
+
+<h2>8.6 Offline CSV backup (no Google needed)</h2>
+<p>On the same screen tap <span class="btn teal">Export Full Offline CSV Backup (Sales + Audit Trail)</span> and choose Google Drive, Gmail, WhatsApp or Files to save it. Do this daily if you do not use Google sync, and always before uninstalling or changing signing keys.</p>
+
+<h2>8.7 Venue Profile &amp; Receipt Settings</h2>
+<p>Below the sync card the Manager can edit business name, type, branch, code, location, phone, M-Pesa Till/Paybill, KRA PIN and an <b>Optional Receipt Message</b> (e.g. “Live Rhumba every Friday!”). Every receipt also carries the permanent footer <i>“Poughkeepsie Limited-All Rights Reserved”</i>. Tap <span class="btn">Save Venue Details</span>.</p>
+</section>
+
+<!-- ======================= PART 9 ======================= -->
+<section class="chapter" id="p9">
+<h1><span class="chapno">9</span>Email Configuration</h1>
+<p>SENA-BAR does not run its own mail server, and no SMTP password is stored in the app. Email works through the owner’s <b>Google account</b> and the <b>Gmail app</b> on the device. Configure the four points below.</p>
+
+<h2>9.1 The owner’s Google account email (sync identity)</h2>
+<ul>
+  <li>Use a dedicated venue account, e.g. <code>senalounge.westlands@gmail.com</code>, rather than a staff member’s personal email.</li>
+  <li>Add this address under <b>Google Auth Platform → Audience → Test users</b> (Part 7.4).</li>
+  <li>After connecting, the email is shown on the sync card (<b>Google Account: …</b>) and recorded in the Audit Trail.</li>
+  <li>To change the account: connect again with <span class="btn">Create New Sheet</span> or link an existing Sheet ID while signed in with the new account.</li>
+</ul>
+
+<h2>9.2 Gmail on the device (for sending receipts &amp; backups)</h2>
+<ol class="steps">
+  <li>On each counter device open <b>Settings → Passwords &amp; accounts → Add account → Google</b> and sign in with the venue account (or open the Gmail app and add it).</li>
+  <li>In the Gmail app set a <b>signature</b> (Settings → [account] → Mobile signature), e.g. “Sena Lounge &amp; Grill – 07XX XXX XXX”.</li>
+  <li>To email a receipt: open the receipt → <span class="btn">Share</span> → <b>Gmail</b> → enter the guest’s email → Send. The subject is filled in as <i>“Receipt &lt;No.&gt; - &lt;Business&gt;”</i>.</li>
+  <li>To email a CSV backup: <b>Venue &amp; Google Sheets Sync → Export Full Offline CSV Backup</b> → <b>Gmail</b> → send to the owner / accountant.</li>
+</ol>
+
+<h2>9.3 Share the Google Sheet with owner, accountant or auditor</h2>
+<ol class="steps">
+  <li>Open the branch Sheet in a browser → <span class="btn">Share</span>.</li>
+  <li>Add the email addresses. Give <b>Viewer</b> to accountants/auditors and <b>Editor</b> only to trusted admins (editing the Sheet does not change data on the devices).</li>
+  <li>Untick “Notify people” if you do not want an invitation email.</li>
+</ol>
+
+<h2>9.4 Automatic email alerts when new sales sync</h2>
+<ol class="steps">
+  <li>In the Google Sheet open <b>Tools → Notification settings → Edit notifications</b>.</li>
+  <li>Choose <b>Any changes are made</b> and <b>Email – daily digest</b> (or <b>right away</b>). Click <span class="btn">Save</span>.</li>
+  <li>The signed-in Google account now receives an email summary whenever devices upload sales.</li>
+</ol>
+<div class="callout tip"><b>Monthly reporting by email</b>In the Sheet use <b>File → Email → Email this file</b> (or <b>File → Download → PDF / Excel</b>) to send the month’s Sales tab to your accountant.</div>
+</section>
+
+<!-- ======================= PART 10 ======================= -->
+<section class="chapter" id="p10">
+<h1><span class="chapno">10</span>Upgrades, Backups &amp; Security</h1>
+<h2>10.1 Upgrading to a new version</h2>
+<ol class="steps">
+  <li>Ask staff to settle or hold open bills and log out.</li>
+  <li>Manager: tap <span class="btn">Sync Now</span> and export a CSV backup.</li>
+  <li>Install the new APK with <code>.\scripts\install-via-adb.ps1</code> (uses <code>adb install -r</code>) or by sharing the APK and tapping <b>Update</b>.</li>
+  <li>Open the app and confirm the data is still there. Upgrades from v1.2 to v2.0 migrate the database automatically and keep all records.</li>
+</ol>
+<h2>10.2 Data protection built in</h2>
+<ul>
+  <li>Local database and PIN hashes are <b>excluded from Android cloud auto-backup</b> — data leaves the device only through the Google sync or CSV export you control.</li>
+  <li>PINs are stored only as secure hashes; 5 wrong PINs lock the terminal with increasing wait times (30 s → 60 s → 120 s → 5 min).</li>
+  <li>Only encrypted HTTPS connections are allowed.</li>
+  <li>Every sale, void, override, stock/price change, login and kitchen action is written to a SHA-256 hash-chained <b>Audit Trail</b> that can be verified in the app.</li>
+</ul>
+<div class="callout danger"><b>Uninstalling deletes everything on that device</b>Clearing app data or uninstalling SENA-BAR permanently removes local sales, staff and stock. Always sync and export a CSV first.</div>
+<h2>10.3 Recommended device settings</h2>
+<ul>
+  <li>Settings → Battery → SENA-BAR → <b>Unrestricted</b> / “Don’t optimize” (so background sync can run).</li>
+  <li>Keep the date, time and time zone <b>automatic</b> (East Africa Time) — hold timers and reports depend on it.</li>
+  <li>Use a screen lock on the device and keep Google Play Services updated.</li>
+</ul>
+</section>
+
+<!-- ======================= PART 11 ======================= -->
+<section class="chapter" id="p11">
+<h1><span class="chapno">11</span>Troubleshooting</h1>
+<table class="grid">
+  <tr><th style="width:36%">Problem / message</th><th>Solution</th></tr>
+  <tr><td>“JAVA_HOME is not set and Android Studio JBR was not found”</td><td>Install Android Studio, or install JDK 17 and set <code>JAVA_HOME</code> to its folder.</td></tr>
+  <tr><td>“Gradle build failed with exit code …”</td><td>Check internet (first build), check <code>local.properties</code> points to the Android SDK (<code>sdk.dir=…\Android\Sdk</code>), then retry. Open the project once in Android Studio to install missing SDK packages.</td></tr>
+  <tr><td>“adb.exe not found…”</td><td>Install SDK Platform-Tools (Android Studio → SDK Manager → SDK Tools) or set <code>ANDROID_HOME</code>.</td></tr>
+  <tr><td>“No authorized Android device detected over USB!”</td><td>Follow Part 2 and Part 3: USB debugging on, File transfer mode, tap <b>Allow</b> on the phone.</td></tr>
+  <tr><td><code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code></td><td>Installed copy has a different signature. Back up, then <code>adb uninstall com.senabar.pos</code> and install again.</td></tr>
+  <tr><td><code>INSTALL_FAILED_VERSION_DOWNGRADE</code></td><td>The device has a newer version. Install the newer APK, or uninstall first (data loss).</td></tr>
+  <tr><td><code>INSTALL_FAILED_USER_RESTRICTED</code></td><td>Xiaomi/Oppo: enable <b>Install via USB</b>; watch the phone for a confirmation prompt and accept it.</td></tr>
+  <tr><td><code>INSTALL_PARSE_FAILED_NO_CERTIFICATES</code></td><td>You tried to install the unsigned release APK — sign it (Part 4.5) or use the debug build.</td></tr>
+  <tr><td>“App not installed” after Xender transfer</td><td>File incomplete (resend), not enough storage, Android older than 8.0, or signature conflict with an existing install.</td></tr>
+  <tr><td>Play Protect blocks the app</td><td>More details → Install anyway. Optionally Play Store → Profile → Play Protect → Settings → pause scanning during installation.</td></tr>
+  <tr><td>Google sign-in fails / “developer error” / nothing happens</td><td>Package name or SHA-1 not registered for this build; wait up to a few hours after creating the client; update Google Play Services; device date/time must be correct.</td></tr>
+  <tr><td>“Access blocked: app has not completed verification”</td><td>The Google account is not a Test user — add it in Google Auth Platform → Audience.</td></tr>
+  <tr><td>“Google Sync error: 403 … API has not been used / is disabled”</td><td>Enable Google Drive API and Google Sheets API in the same project as the OAuth client.</td></tr>
+  <tr><td>“Please paste a valid Google Spreadsheet ID.”</td><td>Paste only the ID part (Part 8.4), not the full URL.</td></tr>
+  <tr><td>Pending sync count keeps growing</td><td>Check internet, tap Sync Now, reconnect Google (test-mode authorization may have expired), set battery to Unrestricted.</td></tr>
+  <tr><td>Terminal locked after wrong PINs</td><td>Wait for the countdown; the attempt is recorded in the Audit Trail.</td></tr>
+</table>
+</section>
+
+<!-- ======================= PART 12 ======================= -->
+<section class="chapter" id="p12">
+<h1><span class="chapno">12</span>Quick Reference Card</h1>
+<div class="cards">
+  <div class="card mgr"><h4>Install (PC + USB)</h4>
+<pre><code>cd Sena-barv2
+.\scripts\install-via-adb.ps1
+# or double-click scripts\install-via-adb.bat</code></pre></div>
+  <div class="card sup"><h4>Useful ADB commands</h4>
+<pre><code>adb devices
+adb install -r app-debug.apk
+adb -s SERIAL install -r app.apk
+adb uninstall com.senabar.pos   # deletes data!</code></pre></div>
+  <div class="card wtr"><h4>Phone → phone</h4><p>Xender: <b>Send → App tab → SENA-BAR v2.0 → Send</b>. Receiver: <b>Receive → Install → Allow from this source → Install anyway</b>.</p></div>
+  <div class="card kds"><h4>Google Cloud</h4><p>Project → enable <b>Drive API</b> + <b>Sheets API</b> → OAuth consent <b>External / Testing</b> → scopes drive.file, spreadsheets, userinfo.email → <b>Test users</b> → Android client <code>com.senabar.pos</code> + SHA-1.</p></div>
+  <div class="card mgr"><h4>In-app sync</h4><p>Manager → 🛡 menu → <b>Venue &amp; Google Sheets Sync</b> → <b>Connect &amp; Create Sheet</b>. More devices: paste Sheet ID → <b>Link</b>. Auto-sync every 15 min.</p></div>
+  <div class="card sup"><h4>Email</h4><p>Venue Gmail on device → Share receipts/CSV via Gmail. Share Sheet with accountant. Sheet → Tools → Notification settings for alerts.</p></div>
+</div>
+<footer class="docfoot">Sena-Bar v2.0 (build 3) • Technical Installation &amp; Configuration Guide • Released December 2026<br>Poughkeepsie Limited, Mikindani, Mombasa – Kenya • For Support call Tel: 0751-374-375 / 011-710-5385 — Poughkeepsie Limited-All Rights Reserved</footer>
+</section>
+</div>
+
+<!-- ======================= BACK PAGE ======================= -->
+<div class="backpage">
+  <div class="bp-top">
+    <div class="bp-logo"><img src="assets/brand_logo.png" alt="Sena-Bar Logo"></div>
+    <div>
+      <div style="font-size:18pt;font-weight:800;letter-spacing:1px;">Sena-Bar v2.0</div>
+      <div style="color:#CCFBF1;font-size:10.5pt;">Bar, Restaurant &amp; Rooms Point-of-Sale (POS)</div>
+    </div>
+  </div>
+  <div class="bp-mid">
+    <h2>Technical Installation &amp; Configuration Guide</h2>
+    <p>Offline-first hospitality POS for Android phones and tablets, featuring 4-role PIN security, Kitchen Display System (KDS), 3-hour Hold Bills, Rooms &amp; Guest Folios, SHA-256 Audit Trail, and optional Google Drive &amp; Google Sheets sync.</p>
+    <p style="margin-top:12px;">Package ID: <code style="background:rgba(255,255,255,.12);color:#DCFCE7;">com.senabar.pos</code> &nbsp;•&nbsp; Version: <b>2.0 (build 3)</b> &nbsp;•&nbsp; Release: <b>December 2026</b></p>
+  </div>
+  <div class="bp-bottom">
+    <div>
+      <div class="bp-company">Poughkeepsie Limited</div>
+      <div class="bp-loc">Mikindani, Mombasa – Kenya</div>
+      <div class="bp-loc" style="margin-top:6px;font-weight:700;color:#FDE68A;">For Support call Tel: 0751-374-375 / 011-710-5385</div>
+    </div>
+    <div class="bp-copy">
+      Poughkeepsie Limited-All Rights Reserved<br>
+      December 2026
+    </div>
+  </div>
+</div>
+</body>
+</html>

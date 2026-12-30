@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SENA-BAR v2.0 — User Guide</title>
+<link rel="stylesheet" href="assets/guide.css">
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<div class="cover">
+  <div class="art" style="background-image:url('assets/cover-user.jpg')"></div>
+  <div class="shade" style="background: linear-gradient(180deg, rgba(10,40,25,.9) 0%, rgba(10,40,25,.65) 32%, rgba(10,40,25,0) 52%, rgba(10,40,25,0) 85%, rgba(10,40,25,.8) 100%);"></div>
+  <div class="content">
+    <div class="brand">
+      <div class="logo"><img src="assets/brand_logo.png" alt="Sena-Bar Logo"></div>
+      <div>
+        <div class="appname">Sena-Bar <span class="verbadge">v2.0</span></div>
+        <div class="appsub">Bar, Restaurant &amp; Rooms POS</div>
+      </div>
+    </div>
+    <div class="kicker">Guide 2 of 2 &nbsp;•&nbsp; For Managers, Supervisors, Waiters &amp; Chefs</div>
+    <h1>User Guide</h1>
+    <div class="sub">Staff accounts &amp; privileges • Logging in • Making a sale • Stock &amp; prices • Holds &amp; payments • Daily sales reports • Kitchen &amp; chef actions</div>
+  </div>
+  <div class="meta">
+    <div><b>Application</b>Sena-Bar v2.0 (build 3)<br>Bar, Restaurant &amp; Rooms POS</div>
+    <div><b>Developer</b>Poughkeepsie Limited<br>Mikindani, Mombasa – Kenya</div>
+    <div><b>Release</b>December 2026</div>
+  </div>
+</div>
+
+<div class="page">
+<h1>Welcome to SENA-BAR</h1>
+<table class="docinfo">
+  <tr><td>App name</td><td><b>SENA-BAR</b> — Bar, Restaurant &amp; Rooms Point-of-Sale</td></tr>
+  <tr><td>Version</td><td><b>2.0</b> (build 3)</td></tr>
+  <tr><td>Release date</td><td><b>December 2026</b></td></tr>
+  <tr><td>Developer</td><td><b>Poughkeepsie Limited</b>, Mikindani, Mombasa – Kenya — Poughkeepsie Limited-All Rights Reserved</td></tr>
+  <tr><td>Support</td><td>For Support call Tel: <b>0751-374-375 / 011-710-5385</b></td></tr>
+  <tr><td>Currency &amp; time</td><td>Kenya Shillings (KES), East Africa Time (EAT)</td></tr>
+  <tr><td>Companion document</td><td><i>Guide 1 — Technical Installation &amp; Configuration Guide</i></td></tr>
+</table>
+<p>SENA-BAR runs your bar counter, tables, kitchen and guest rooms from an Android phone or tablet. It works <b>without internet</b>, keeps an unchangeable record of every action, and can back up to the owner’s Google Sheets.</p>
+
+<div class="callout tip"><b>How to use this guide</b>Find your <b>role</b> below, then read the chapters marked for you. Each chapter starts with a “Who can do this” table. <span class="btn">Green labels</span> are buttons on the screen. Look for the coloured role tags: <span class="tag mgr">Manager</span> <span class="tag sup">Supervisor</span> <span class="tag wtr">Waiter</span> <span class="tag kds">Chef / Kitchen</span>.</div>
+
+<h2>Contents</h2>
+<div class="toc"><ol>
+  <li><a href="#c1">Roles at a Glance</a></li>
+  <li><a href="#c2">Getting Around the App</a></li>
+  <li><a href="#c3">Creating User Accounts &amp; Privileges</a></li>
+  <li><a href="#c4">Logging In, Locking &amp; Switching Users</a></li>
+  <li><a href="#c5">Making a Sale</a></li>
+  <li><a href="#c6">Taking / Adjusting Stock &amp; Prices</a></li>
+  <li><a href="#c7">Holds &amp; Payments</a></li>
+  <li><a href="#c8">Reports — Daily Sales &amp; More</a></li>
+  <li><a href="#c9">Kitchen &amp; Chef Actions</a></li>
+  <li><a href="#c10">Rooms &amp; Guest Folios</a></li>
+  <li><a href="#c11">Audit Trail &amp; Sync (Manager)</a></li>
+  <li><a href="#c12">Daily Checklists by Role</a></li>
+  <li><a href="#c13">FAQ &amp; Glossary</a></li>
+</ol></div>
+
+<!-- ======================= 1 ======================= -->
+<section class="chapter" id="c1">
+<h1><span class="chapno">1</span>Roles at a Glance</h1>
+<p>Every staff member has <b>one role</b> and a personal <b>4–6 digit PIN</b>. The role decides what they see and what they can do.</p>
+<div class="cards">
+  <div class="card mgr"><h4><span class="tag mgr">MGR</span> Manager / Owner</h4><p><b>Full control.</b> Venue setup, staff accounts, menu &amp; prices, cost and profit reports, voids &amp; discounts, rooms, audit trail, Google sync &amp; backups. <b>Only role</b> that can settle <b>expired UNPAID</b> held bills. Can watch the kitchen (read-only).</p><p><i>Auto-lock after 15 min idle.</i></p></div>
+  <div class="card sup"><h4><span class="tag sup">SUP</span> Supervisor / Shift Lead</h4><p><b>Runs the floor.</b> Sells, approves HOLD bills, voids and discounts with their PIN, receives stock and does stock takes, adds menu items, manages rooms, sees shift &amp; staff reports and the audit trail. Cannot change prices or see cost/profit.</p><p><i>Auto-lock after 10 min idle.</i></p></div>
+  <div class="card wtr"><h4><span class="tag wtr">WTR</span> Waiter / Server / Bartender / Cashier</h4><p><b>Serves guests.</b> Takes orders, sends food to the kitchen, takes payment, prints/shares receipts, books rooms, charges orders to rooms, views own shift sales. Voids, discounts and holds need a Supervisor/Manager PIN.</p><p><i>Auto-lock after 5 min idle.</i></p></div>
+  <div class="card kds"><h4><span class="tag kds">KDS</span> Chef / Kitchen</h4><p><b>Runs the kitchen screen.</b> Sees incoming food tickets, moves them <i>Pending → In Process Cooking → Approved for Pick Up → Picked Up</i>, and “86s” dishes that run out. No selling or money screens.</p><p><i>Auto-lock after 30 min idle.</i></p></div>
+</div>
+
+<h2>Privileges Matrix</h2>
+<p><span class="yes">✔</span> = allowed &nbsp; <span class="pin">PIN</span> = allowed with Supervisor/Manager PIN approval &nbsp; <span class="no">✖</span> = not allowed &nbsp; <b>T</b> = Manager can switch this on/off for each Supervisor</p>
+<table class="grid">
+  <tr><th>Task</th><th>Manager</th><th>Supervisor</th><th>Waiter</th><th>Chef</th></tr>
+  <tr><td>Take orders, tables &amp; tabs, take payment</td><td class="yes">✔</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td></tr>
+  <tr><td>Print / share receipts &amp; kitchen tickets</td><td class="yes">✔</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td></tr>
+  <tr><td>Apply a discount</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="pin">PIN</td><td class="no">✖</td></tr>
+  <tr><td>Void a completed order</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="pin">PIN</td><td class="no">✖</td></tr>
+  <tr><td>Open / add to a HOLD bill (≤ 3 h)</td><td class="pin">PIN</td><td class="pin">PIN</td><td class="pin">PIN</td><td class="no">✖</td></tr>
+  <tr><td>Settle an expired UNPAID bill (&gt; 3 h)</td><td class="yes">✔ (Manager PIN)</td><td class="no">✖</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Book rooms, charge orders to a room</td><td class="yes">✔</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td></tr>
+  <tr><td>Add / edit facility rooms</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Restock, stock take, breakage</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Add menu items</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Change selling / cost prices</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>86 a dish (mark out of stock)</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="no">✖</td><td class="yes">✔</td></tr>
+  <tr><td>Update kitchen ticket status</td><td class="no">✖ (view)</td><td class="no">✖ (view)</td><td class="no">✖ (view)</td><td class="yes">✔</td></tr>
+  <tr><td>Own shift sales</td><td class="yes">✔</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td></tr>
+  <tr><td>Daily sales (any of last 4 days), shift &amp; staff reports</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Profit, cost prices, stock valuation, expenses</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Audit trail</td><td class="yes">✔</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>Staff accounts, venue settings, Google sync &amp; backup</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td><td class="no">✖</td></tr>
+</table>
+</section>
+
+<!-- ======================= 2 ======================= -->
+<section class="chapter" id="c2">
+<h1><span class="chapno">2</span>Getting Around the App</h1>
+<div class="screen">
+  <div class="bar"><span>🟩 Westlands Main &nbsp;·&nbsp; Grace Wanjiku • MGR</span><span>Sync (3) &nbsp; 📦 &nbsp; 🛡 &nbsp; 🔒</span></div>
+  <div style="padding:16px; text-align:center; color:#475569">[ Main working area — POS, Kitchen, Rooms, Sales or Reports ]</div>
+  <div class="nav"><span>POS</span><span>Kitchen</span><span>Rooms</span><span>Sales</span><span>Reports</span></div>
+</div>
+<h3>Top bar</h3>
+<table class="grid">
+  <tr><th style="width:24%">Item</th><th>What it does</th></tr>
+  <tr><td>Branch &amp; your name</td><td>Shows the branch and who is signed in with their role badge (MGR / SUP / WTR / KDS).</td></tr>
+  <tr><td><b>Sync (n)</b> chip</td><td>Manager only — records waiting to upload to Google. Tap to open the Sync screen.</td></tr>
+  <tr><td>📦 Box icon</td><td>Opens <b>Menu &amp; Stock Inventory</b> (Manager, Supervisor).</td></tr>
+  <tr><td>🛡 Shield icon</td><td>Management Menu: Menu &amp; Stock Inventory, Immutable Audit Trail, Staff &amp; 4-Role Access, Venue &amp; Google Sheets Sync (items shown depend on role).</td></tr>
+  <tr><td>🔒 Lock icon</td><td><b>Switch User / Lock</b> — returns to the PIN screen.</td></tr>
+</table>
+<h3>Bottom tabs by role</h3>
+<table class="grid">
+  <tr><th>Role</th><th>Tabs you see</th></tr>
+  <tr><td><span class="tag mgr">Manager</span> <span class="tag sup">Supervisor</span></td><td><b>POS · Kitchen · Rooms · Sales · Reports</b></td></tr>
+  <tr><td><span class="tag wtr">Waiter</span></td><td><b>POS · Kitchen · Rooms · Sales · Shift</b> (your own reports)</td></tr>
+  <tr><td><span class="tag kds">Chef / Kitchen</span></td><td><b>KDS · Menu 86</b></td></tr>
+</table>
+<p>Red number badges show what needs attention: on <b>Kitchen</b> — orders ready for pick-up (or, for the chef, orders still to cook); on <b>Rooms</b> — occupied rooms. Short messages appear at the bottom of the screen to confirm each action (e.g. <i>“Order R-0042 (Table 3) recorded • Sent to Kitchen KDS”</i>).</p>
+</section>
+
+<!-- ======================= 3 ======================= -->
+<section class="chapter" id="c3">
+<h1><span class="chapno">3</span>Creating User Accounts &amp; Privileges</h1>
+<table class="grid"><tr><th>Who can do this</th><td><span class="tag mgr">Manager</span> only</td></tr></table>
+
+<h2>3.1 First-time setup (the very first Manager)</h2>
+<p>When SENA-BAR is opened for the first time, the <b>Setup</b> screen asks for the venue details, then:</p>
+<ol class="steps">
+  <li><b>Initial Manager Account</b> — enter the Manager’s full name, a PIN of 4–6 digits and confirm it.</li>
+  <li><b>Quick Staff PINs (optional)</b> — type a name and PIN for a Supervisor, a Waiter and a Chef/Kitchen user (default names are “Floor Supervisor”, “Head Waiter”, “Head Chef”).</li>
+  <li>Tap <span class="btn">Save Venue &amp; Launch SENA-BAR POS</span>.</li>
+</ol>
+
+<h2>3.2 Add a new staff member</h2>
+<ol class="steps">
+  <li>Sign in as Manager. Tap 🛡 → <b>Staff &amp; 4-Role Access</b>.</li>
+  <li>Tap <span class="btn">+ Staff</span>. The <b>Add Venue Staff Member</b> form opens.</li>
+  <li><b>Staff Full Name *</b> — e.g. <i>Brian Otieno</i>. Use real names: they appear on receipts and reports.</li>
+  <li><b>Login PIN (4–6 digits) *</b> — agree it privately with the staff member.</li>
+  <li><b>Hospitality Role</b> — choose Manager, Supervisor, Waiter / Server or Chef / Kitchen. A short description of that role appears below.</li>
+  <li>For a <b>Supervisor</b>, set the <b>Supervisor Task Controls</b> (see 3.4).</li>
+  <li>Make sure <b>Account Active (Can Sign In)</b> is ON. Tap <span class="btn">Save Staff</span>. Message: <i>“Staff member ‘Brian Otieno’ (Waiter / Server) created.”</i></li>
+</ol>
+<div class="callout tip"><b>Which role for whom?</b>Bartenders and cashiers → <b>Waiter</b>. Shift lead / floor captain → <b>Supervisor</b>. Cooks and grill masters → <b>Chef / Kitchen</b>. Owner, general manager → <b>Manager</b>. Keep the number of Managers small.</div>
+
+<h2>3.3 Edit, reset a PIN or deactivate</h2>
+<ol class="steps">
+  <li>In <b>Staff &amp; 4-Role Access</b>, tap <span class="btn ghost">Edit</span> on the person’s card.</li>
+  <li>Change name or role, type a new PIN in <b>Reset PIN (optional)</b>, or switch <b>Account Active</b> OFF when someone leaves.</li>
+  <li>Tap <span class="btn">Save Staff</span>.</li>
+</ol>
+<div class="callout warn"><b>Never delete — deactivate</b>Inactive staff are marked <b>INACTIVE</b> and cannot sign in, but their past sales stay in reports and the audit trail. Every role change is recorded.</div>
+
+<h2>3.4 Supervisor Task Controls (fine-tuning privileges)</h2>
+<p>A Manager can switch individual Supervisor powers on or off:</p>
+<table class="grid">
+  <tr><th style="width:36%">Switch</th><th>When ON, the Supervisor can…</th><th style="width:12%">Default</th></tr>
+  <tr><td>Receive &amp; Adjust Stock</td><td>Restock items, do stock takes and record breakages</td><td>ON</td></tr>
+  <tr><td>Approve Voids &amp; Overrides</td><td>Void orders and approve Waiter void requests with their PIN</td><td>ON</td></tr>
+  <tr><td>Approve Discounts</td><td>Give discounts and approve Waiter discounts</td><td>ON</td></tr>
+  <tr><td>Manage Menu Items</td><td>Add new bar / restaurant menu items</td><td>ON</td></tr>
+  <tr><td>Record Shift Expenses</td><td>Record petty-cash expenses</td><td>ON</td></tr>
+  <tr><td>Toggle Menu 86 Availability</td><td>Mark dishes out of stock / back on the menu</td><td>ON</td></tr>
+</table>
+<p>Role limits always win: for example a Waiter can never change prices even if settings are changed, and only the Chef can move kitchen tickets.</p>
+
+<h2>3.5 PIN rules &amp; good practice</h2>
+<ul>
+  <li>4 to 6 digits. Avoid <code>1234</code>, <code>0000</code>, birthdays or phone digits.</li>
+  <li>Never share PINs. A Supervisor PIN typed for a Waiter is an <b>approval</b> recorded in their name.</li>
+  <li>Change PINs when staff leave or a PIN may be known.</li>
+</ul>
+</section>
+
+<!-- ======================= 4 ======================= -->
+<section class="chapter" id="c4">
+<h1><span class="chapno">4</span>Logging In, Locking &amp; Switching Users</h1>
+<table class="grid"><tr><th>Who</th><td>Everyone</td></tr></table>
+<h2>4.1 Sign in</h2>
+<ol class="steps">
+  <li>On the <b>SENA-BAR v2.0</b> PIN screen, use the filter chips (<b>All Staff</b>, <b>Manager</b>, <b>Supervisor</b>, <b>Waiter / Server</b>, <b>Chef / Kitchen</b>) to find your name quickly.</li>
+  <li>Tap your name under <b>Select Staff Account</b>.</li>
+  <li>Enter your PIN on the keypad (use <b>Backspace</b> to correct).</li>
+  <li>Tap <span class="btn">Sign In</span>. Waiters, Supervisors and Managers start on <b>POS</b>; the Chef starts on <b>KDS</b>.</li>
+</ol>
+<h2>4.2 Wrong PIN &amp; lockout</h2>
+<p>Each wrong PIN shows <i>“Incorrect PIN (n attempts left before lockout). Logged in Audit Trail.”</i> After <b>5</b> wrong attempts the terminal locks for 30 seconds, then 60 s, 120 s, up to 5 minutes for repeated failures. Wait for the countdown, then try again or ask a Manager to reset your PIN.</p>
+<h2>4.3 Locking and switching user</h2>
+<ul>
+  <li>Tap the 🔒 <b>lock</b> icon whenever you step away or hand over the device — the next person signs in with their own PIN.</li>
+  <li>The app also locks itself after inactivity: <b>Waiter 5 min, Supervisor 10 min, Manager 15 min, Chef 30 min</b>.</li>
+  <li>Your cart and open bills are not lost when the screen locks.</li>
+</ul>
+<div class="callout danger"><b>Never sell under someone else’s name</b>Every order records the signed-in user. Always lock the device before leaving it.</div>
+</section>
+
+<!-- ======================= 5 ======================= -->
+<section class="chapter" id="c5">
+<h1><span class="chapno">5</span>Making a Sale</h1>
+<table class="grid"><tr><th>Who</th><td><span class="tag wtr">Waiter</span> <span class="tag sup">Supervisor</span> <span class="tag mgr">Manager</span> — tab <b>POS</b></td></tr></table>
+<div class="flow"><span>Choose table / tab</span><i>→</i><span>Add items</span><i>→</i><span>Check cart</span><i>→</i><span>Pay Now / HOLD / Charge to Room</span><i>→</i><span>Receipt &amp; KOT</span></div>
+
+<h2>5.1 Choose the table or tab</h2>
+<ol class="steps">
+  <li>At the top of POS, tap the table chip: <b>Bar Counter</b>, <b>Table 1 – 12</b>, <b>VIP …</b></li>
+  <li>For a named tab tap <span class="btn ghost">+ Custom Tab</span>, type e.g. <i>“Terrace 3”</i> or <i>“Benson Tab”</i>, then <span class="btn">Set Tab</span>.</li>
+</ol>
+
+<h2>5.2 Add items to the order</h2>
+<ol class="steps">
+  <li>Search (e.g. <i>Tusker</i>, <i>White Cap</i>, <i>Mbuzi Choma</i>, <i>Tilapia</i>) or filter by <b>All Menu / Bar / Kitchen</b> and category (Kenyan Beers, Spirits &amp; Tots, Wines &amp; Cocktails, Soft Drinks, Nyama Choma &amp; Grill, Fish &amp; Mains, Sides &amp; Bites).</li>
+  <li>Tap <span class="btn">Add</span> on an item. Use <b>+</b> / <b>–</b> to change quantity.</li>
+  <li>Watch the labels: <b>Low: 3</b> (running low), <b>Out</b> (no stock — cannot be sold), or a dish the kitchen has <b>86’d</b> (unavailable).</li>
+  <li>The bottom bar shows the table and item count, e.g. <i>“Table 3 • 4 items • KOT”</i> (KOT means food will go to the kitchen). <span class="btn ghost">Clear Ticket</span> empties the cart.</li>
+</ol>
+
+<h2>5.3 Pay Now</h2>
+<ol class="steps">
+  <li>Tap <span class="btn">Pay Now</span>. The dialog shows <b>Total Due</b>.</li>
+  <li>Choose <b>Payment Method</b>:
+    <table class="grid">
+      <tr><th style="width:20%">Method</th><th>What to enter</th></tr>
+      <tr><td>Cash</td><td><b>Cash Received (KES)</b> — the app shows <i>Change to give guest</i>.</td></tr>
+      <tr><td>M-Pesa</td><td>The venue Till/Paybill is shown. Enter the <b>M-Pesa Code</b> from the guest’s SMS (e.g. SJL8K2…).</td></tr>
+      <tr><td>Card / PDQ</td><td><b>PDQ / Card Auth Ref</b> from the card machine slip.</td></tr>
+      <tr><td>Split</td><td><b>Split Breakdown</b>, e.g. <i>Cash 1000 + M-Pesa 1500 (SJL8…)</i>.</td></tr>
+    </table></li>
+  <li>Optional: <b>Guest Name</b>, <b>Phone</b>, and <b>Order / Kitchen Notes</b> (e.g. <i>“Well done, extra kachumbari, ice cold”</i>) — notes print on the kitchen ticket.</li>
+  <li>Optional discount — see 5.5.</li>
+  <li>Tap <span class="btn">Send KOT &amp; Pay</span> (if the order has food) or <span class="btn">Confirm &amp; Print</span>.</li>
+</ol>
+<p>Food items are routed automatically to the <b>Kitchen Display</b>; stock is deducted; the receipt opens.</p>
+
+<h2>5.4 The receipt</h2>
+<p>The receipt shows venue name, phone, KRA PIN, M-Pesa Till, receipt number, date, table, waiter, items (marked BAR or KITCHEN), subtotal, discount and approver, total, amount paid and change, plus the footer <i>“Poughkeepsie Limited-All Rights Reserved”</i>.</p>
+<table class="grid">
+  <tr><th style="width:30%">Button</th><th>Use</th></tr>
+  <tr><td><span class="btn">Print</span></td><td>Send to a connected / Bluetooth printer or save as PDF.</td></tr>
+  <tr><td><span class="btn teal">Share</span></td><td>Send to the guest via WhatsApp, SMS, Gmail, etc.</td></tr>
+  <tr><td><span class="btn amber">Share Kitchen Ticket (KOT)</span></td><td>Send the kitchen order ticket to a kitchen phone or printer.</td></tr>
+  <tr><td><span class="btn ghost">Close</span></td><td>Return to POS, ready for the next guest.</td></tr>
+</table>
+
+<h2>5.5 Discounts</h2>
+<ul>
+  <li>Type the amount in <b>Discount (KES)</b> in the Pay Now dialog. It cannot be more than the subtotal.</li>
+  <li><span class="tag wtr">Waiter</span>: a <b>Supervisor / Manager Override PIN</b> field appears — the Supervisor types their PIN on your device.</li>
+  <li>The approver’s name prints on the receipt and is saved in the audit trail.</li>
+</ul>
+
+<h2>5.6 Charge to a guest room</h2>
+<ol class="steps">
+  <li>On POS tap <span class="btn ghost">Link Room (n)</span> and choose the occupied room (e.g. <i>Room 103 — Samuel Kamau</i>). A banner shows <i>“Billing to Room 103”</i> and the amount accrued so far.</li>
+  <li>Add items, then tap <span class="btn">Charge to Room 103</span>.</li>
+  <li>Check the guest name and ID, add notes (e.g. <i>“Deliver to Room 103”</i>) and tap <span class="btn">Confirm Room Charge</span>. The amount is paid at check-out (Chapter 10).</li>
+  <li>Tap <span class="btn ghost">Unlink Room</span> to go back to normal counter/table sales.</li>
+</ol>
+
+<h2>5.7 Void (cancel) an order</h2>
+<ol class="steps">
+  <li>Open the <b>Sales</b> tab, find the order and tap <span class="btn red">Void Order</span> (Waiters see <span class="btn red">Void (PIN)</span>).</li>
+  <li>Waiter: the Supervisor enters their PIN in <b>Supervisor Void Approval</b> and taps <span class="btn">Approve Void</span>.</li>
+  <li>Enter a <b>Mandatory Void Reason</b> (e.g. <i>“Guest changed drink”</i>) and <span class="btn red">Confirm Void</span>.</li>
+</ol>
+<p>The order is <b>not deleted</b>: it is marked VOIDED, stock is returned, and the action is recorded permanently.</p>
+
+<h2>5.8 Sales tab — finding orders</h2>
+<p>Filters: <b>All, Completed, Held / Unpaid, Room Tabs, Voided, Open Tabs</b>. Waiters see <b>My Shift Orders</b> (today, own sales); Supervisors and Managers see the whole <b>Venue Orders &amp; Tabs Ledger</b>. Each order shows its kitchen status (Cooking / Pick Up Ready / Picked Up) and buttons such as <span class="btn ghost">Receipt</span>, <span class="btn">Pay Held Bill</span>, <span class="btn">Settle Tab</span>.</p>
+</section>
+
+<!-- ======================= 6 ======================= -->
+<section class="chapter" id="c6">
+<h1><span class="chapno">6</span>Taking / Adjusting Stock &amp; Prices</h1>
+<table class="grid">
+  <tr><th style="width:30%">Action</th><th>Manager</th><th>Supervisor</th><th>Chef</th></tr>
+  <tr><td>Restock, stock take / breakage</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="no">✖</td></tr>
+  <tr><td>Add menu item</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="no">✖</td></tr>
+  <tr><td>Change prices / see cost</td><td class="yes">✔</td><td class="no">✖</td><td class="no">✖</td></tr>
+  <tr><td>86 / back on menu</td><td class="yes">✔</td><td class="yes">✔ T</td><td class="yes">✔</td></tr>
+</table>
+<p>Open <b>📦 → Menu &amp; Stock Inventory</b>. Filter with <b>All / Bar / Kitchen / Low / 86’d</b> or search (“beers, spirits, grill items…”). Each item card shows stock quantity and unit, category, SKU, selling price (and cost for Managers), an <b>On Menu</b> switch and buttons <span class="btn">+ Restock</span> <span class="btn">Price</span> <span class="btn">Stock Take</span> <span class="btn ghost">History</span>.</p>
+
+<h2>6.1 Receive a delivery (Restock)</h2>
+<ol class="steps">
+  <li>Tap <span class="btn">+ Restock</span> on the item. The current stock is shown.</li>
+  <li>Enter <b>Quantity Received</b> (in the item’s unit, e.g. bottles).</li>
+  <li>Manager: optionally the <b>Unit Wholesale Cost (KES)</b>.</li>
+  <li><b>Distributor / Delivery Note</b> — e.g. <i>“EABL Crate Delivery / Butchery #12”</i>.</li>
+  <li>Tap <span class="btn">Save Restock</span> → <i>“Stock updated: Tusker Lager 500ml now 96 bottles.”</i></li>
+</ol>
+
+<h2>6.2 Stock take &amp; breakage</h2>
+<ol class="steps">
+  <li>Count the physical stock. Tap <span class="btn">Stock Take</span> on the item.</li>
+  <li>Choose the type (stock count or <b>Breakage</b>).</li>
+  <li>Enter <b>Actual Counted Stock</b> and a <b>Reason (Mandatory)</b> — e.g. <i>“2 broken Tusker bottles / shift count”</i>.</li>
+  <li>Tap <span class="btn">Record Adjustment</span>. The difference is logged with your name.</li>
+</ol>
+<div class="callout tip"><b>Best practice</b>Do a stock take of fast-moving bar items at every shift change and a full count weekly. Compare against <b>Low Stock Alerts</b> in Reports.</div>
+
+<h2>6.3 Change a price (Manager)</h2>
+<ol class="steps">
+  <li>Tap <span class="btn">Price</span> on the item. The current selling price is shown.</li>
+  <li>Enter <b>New Selling Price (KES)</b> and, optionally, <b>New Wholesale Cost</b>.</li>
+  <li>Enter the <b>Reason for Price Change (Mandatory)</b> — e.g. <i>“Happy hour update / EABL price review”</i>.</li>
+  <li>Tap <span class="btn">Save Price</span>. Price changes apply immediately to new orders only; past receipts keep their original prices.</li>
+</ol>
+
+<h2>6.4 Add a new menu item</h2>
+<ol class="steps">
+  <li>In Inventory tap the add button → <b>Add Bar / Restaurant Menu Item</b>.</li>
+  <li>Fill in <b>Menu Item Name *</b> (e.g. <i>Mbuzi Choma 1Kg</i>), optional <b>SKU / Code</b>.</li>
+  <li><b>Station</b> — <b>Kitchen</b> items go to the Kitchen Display; <b>Bar</b> items do not.</li>
+  <li>Choose <b>Category</b> and <b>Serving / Bottle Unit</b> (500ml Bottle, 330ml Can, Tot, Plate, Kg…).</li>
+  <li>Enter <b>Cost (KES)</b> (Manager), <b>Selling (KES) *</b>, <b>Opening Stock</b> and <b>Low Alert</b> level.</li>
+  <li>Tap <span class="btn">Save Item</span>.</li>
+</ol>
+
+<h2>6.5 History of an item</h2>
+<p>Tap <span class="btn ghost">History</span> to see <b>Recent Price Changes</b> (old → new price, by whom, why) and <b>Recent Stock Movements</b> (sales, restocks, adjustments with before → after quantities).</p>
+</section>
+
+<!-- ======================= 7 ======================= -->
+<section class="chapter" id="c7">
+<h1><span class="chapno">7</span>Holds &amp; Payments</h1>
+<p>A <b>HOLD bill</b> is a running tab for a guest who will order more and pay later — without blocking the next customer.</p>
+<table class="grid">
+  <tr><th style="width:36%">Action</th><th>Who</th></tr>
+  <tr><td>Open a HOLD / add items</td><td>Any seller, <b>with a Supervisor (or Manager) PIN every time</b></td></tr>
+  <tr><td>Pay an active held bill (≤ 3 h)</td><td>Waiter, Supervisor, Manager</td></tr>
+  <tr><td>Settle an expired <b>UNPAID</b> bill (&gt; 3 h)</td><td><span class="tag mgr">Manager</span> PIN <b>only</b></td></tr>
+</table>
+<div class="flow"><span>HOLD opened (Supervisor PIN)</span><i>→</i><span>Add items (PIN each time)</span><i>→</i><span>Pay Now ≤ 3 h</span><i>or</i><span style="background:#FEE2E2;border-color:#DC2626">UNPAID after 3 h → Manager unlock</span></div>
+
+<h2>7.1 Put a bill on HOLD</h2>
+<ol class="steps">
+  <li>Add the items to the cart and tap <span class="btn amber">HOLD (≤3h)</span>.</li>
+  <li>In <b>Hold Bill (Max 3 Hours)</b>, enter optional <b>Customer Name</b>, <b>Phone</b> and notes.</li>
+  <li>Tap <span class="btn">Continue to Supervisor PIN</span>.</li>
+  <li>The Supervisor types their <b>Supervisor Approval PIN</b> and taps <span class="btn">Approve &amp; Hold Bill</span>.</li>
+  <li>Message: <i>“Held bill R-0051 (Table 5) opened (max 3h). Ready for next order.”</i> Food goes to the kitchen as normal.</li>
+</ol>
+
+<h2>7.2 Add more items to a held bill</h2>
+<ol class="steps">
+  <li>Add the new items to the cart, tap <span class="btn amber">HOLD (≤3h)</span>.</li>
+  <li>Under <b>Or Add to Existing Held Bill</b> choose the guest’s bill — or open <b>Held Bills</b> at the top of POS and tap <span class="btn ghost">Add Cart (+ PIN)</span>.</li>
+  <li>Supervisor enters PIN → <span class="btn">Approve Addition</span>. The running total updates.</li>
+</ol>
+
+<h2>7.3 The Held Bills panel</h2>
+<p>Tap <b>Held Bills (n)</b> on POS. You see two groups:</p>
+<ul>
+  <li><b>ACTIVE HELD BILLS (&lt; 3 HOURS)</b> — receipt no., table, waiter, approving Supervisor, opening time, items, <b>Running Total</b> and a countdown (<i>“1h 25m left”</i>).</li>
+  <li><b>EXPIRED UNPAID BILLS</b> — marked <b>UNPAID — EXPIRED (&gt;3h)</b>. Adding items is locked.</li>
+</ul>
+
+<h2>7.4 Pay a held bill</h2>
+<ol class="steps">
+  <li>In Held Bills (or the Sales tab) tap <span class="btn">Pay Now</span> / <span class="btn">Pay Held Bill</span>.</li>
+  <li><b>Settle Held Bill</b>: choose payment method, enter M-Pesa code / card reference and <b>Amount Tendered</b>; the change is shown.</li>
+  <li>Tap <span class="btn">Complete Payment</span> → <i>“Bill R-0051 settled for KES 3,450.”</i></li>
+</ol>
+
+<h2>7.5 Expired UNPAID bills — Manager unlock</h2>
+<p>After <b>3 hours</b> an unpaid hold automatically becomes <b>UNPAID</b>. Supervisor and Waiter PINs can no longer settle it.</p>
+<ol class="steps">
+  <li>The Manager taps <span class="btn red">Manager Unlock &amp; Pay</span>.</li>
+  <li>Reviews the <b>Total Due</b>, chooses payment method, enters amount tendered and references.</li>
+  <li>Enters the <b>Manager PIN ONLY</b> and a <b>Manager Settlement Note / Reason</b> (e.g. <i>“Guest settled after 3h window”</i>).</li>
+  <li>Taps <span class="btn red">Unlock &amp; Complete Payment</span>.</li>
+</ol>
+
+<h2>7.6 Open tabs &amp; part payments</h2>
+<p>If an order has a <b>Tab Balance Due</b>, open <b>Sales → Open Tabs</b>, tap <span class="btn">Settle Tab</span>, enter <b>Amount Paid</b>, method and <b>M-Pesa / Card Ref</b>, then <span class="btn">Save Payment</span>. Every payment is recorded separately (and syncs to the <i>TabPayments</i> sheet).</p>
+
+<h2>7.7 Payment methods &amp; good cash handling</h2>
+<ul>
+  <li><b>M-Pesa:</b> always confirm the SMS on the venue phone before entering the code.</li>
+  <li><b>Card:</b> enter the approval/auth code from the PDQ slip.</li>
+  <li><b>Split:</b> write each part clearly, e.g. <i>“Cash 500 + M-Pesa 1,200 (SKA1…)”</i>.</li>
+  <li>At shift end compare <b>Cash Collected / M-Pesa Collected / Card</b> in the Daily report with the drawer, M-Pesa statement and PDQ totals.</li>
+</ul>
+</section>
+
+<!-- ======================= 8 ======================= -->
+<section class="chapter" id="c8">
+<h1><span class="chapno">8</span>Reports — Daily Sales &amp; More</h1>
+<table class="grid">
+  <tr><th>Role</th><th>Report tabs</th></tr>
+  <tr><td><span class="tag wtr">Waiter</span></td><td><b>Shift</b> → My Shift Summary (today, own sales only)</td></tr>
+  <tr><td><span class="tag sup">Supervisor</span></td><td><b>Daily Sales</b> · <b>Shift &amp; Staff</b></td></tr>
+  <tr><td><span class="tag mgr">Manager</span></td><td><b>Daily</b> · <b>Profit</b> · <b>Expenses</b></td></tr>
+</table>
+
+<h2>8.1 Daily Sales report</h2>
+<ol class="steps">
+  <li>Tap <b>Reports</b> (Waiters: <b>Shift</b>).</li>
+  <li>Supervisors/Managers pick the day: <b>Today, Yesterday, 2 Days Ago, 3 Days Ago</b>.</li>
+  <li>Read the figures:</li>
+</ol>
+<table class="grid">
+  <tr><th style="width:34%">Figure</th><th>Meaning</th></tr>
+  <tr><td>Net Sales (n)</td><td>Completed sales total and number of orders</td></tr>
+  <tr><td>Voided (n)</td><td>Cancelled orders (not counted in net sales)</td></tr>
+  <tr><td>Bar Sales / Kitchen Sales</td><td>Split of sales by station</td></tr>
+  <tr><td>Gross Billed (incl. voided)</td><td>Everything rung up, before voids</td></tr>
+  <tr><td>Cash / M-Pesa / Card / Split Collected</td><td>Money by payment method — use for cash-up</td></tr>
+  <tr><td>Open Tab Balance Due</td><td>Money still owed on tabs</td></tr>
+  <tr><td>Discounts Given</td><td>Total discounts approved</td></tr>
+  <tr><td>Orders list</td><td>Each order (table, receipt, waiter, payment) — tap <span class="btn ghost">View</span> for the receipt</td></tr>
+</table>
+
+<h2>8.2 Shift &amp; Staff (Supervisor)</h2>
+<p>Choose <b>Today</b>, <b>Last 7 Days</b> or <b>Last 30 Days</b>. Shows Net Revenue, Voided, Bar vs Kitchen revenue, Open Tab Balances, <b>Low Stock Alerts</b>, <b>86’d / Unavailable Items</b>, <b>Top Selling Beers &amp; Dishes</b> and <b>Waiter &amp; Staff Performance</b> (orders and voids per person).</p>
+
+<h2>8.3 Profit (Manager)</h2>
+<p>Choose a period (up to <b>Last 90 Days</b>). Shows Net Revenue, <b>Gross Profit and margin %</b>, Bar and Kitchen gross profit, <b>Cost of Goods Sold</b>, <b>Operating Expenses</b>, <b>Net Operating Profit</b>, voided orders, <b>Stock Valuation</b> (at wholesale cost and at menu price), 86’d dishes and the Staff Sales Summary.</p>
+
+<h2>8.4 Expenses (Manager)</h2>
+<ol class="steps">
+  <li>Reports → <b>Expenses</b> → <span class="btn">+ Record Venue Expense</span>.</li>
+  <li>Category: Charcoal &amp; Gas, Kitchen Market, Ice &amp; Supplies, DJ / Entertainment, Casual Wages, Utilities / Rent, Other.</li>
+  <li><b>Description *</b> (e.g. <i>“2 sacks charcoal + onions &amp; tomatoes”</i>), <b>Amount (KES) *</b>, payment method → <span class="btn">Save Expense</span>.</li>
+  <li>Wrong entry? Tap <span class="btn red">Void</span>, give a reason, <span class="btn red">Confirm Void</span> — it stays visible as VOIDED.</li>
+</ol>
+
+<h2>8.5 End-of-day routine</h2>
+<ol class="steps">
+  <li>Make sure all bills are paid, held bills settled, and rooms’ folios are correct.</li>
+  <li>Open <b>Daily</b> report for <b>Today</b>; count the cash drawer and compare with <b>Cash Collected</b>.</li>
+  <li>Compare <b>M-Pesa Collected</b> with the Till statement and <b>Card / PDQ</b> with the PDQ summary.</li>
+  <li>Check <b>Voided</b> and <b>Discounts Given</b> — ask about anything unusual.</li>
+  <li>Manager: tap <span class="btn">Sync Now</span> (Venue &amp; Google Sheets Sync) and lock the device.</li>
+</ol>
+</section>
+
+<!-- ======================= 9 ======================= -->
+<section class="chapter" id="c9">
+<h1><span class="chapno">9</span>Kitchen &amp; Chef Actions</h1>
+<table class="grid">
+  <tr><th>Who</th><td><span class="tag kds">Chef / Kitchen</span> controls tickets. Managers, Supervisors and Waiters see a <b>Kitchen Queue (Read-Only View)</b>.</td></tr>
+</table>
+<div class="flow"><span style="background:#FEF3C7;border-color:#B45309">PENDING</span><i>→ tap “In Process Cooking” →</i><span style="background:#FEF3C7;border-color:#B45309">IN PROCESS COOKING</span><i>→ tap “Approve for Pick Up” →</i><span style="background:#DCFCE7;border-color:#16A34A">APPROVED FOR PICK UP</span><i>→ “Mark Picked Up” →</i><span>PICKED UP</span></div>
+
+<h2>9.1 The Kitchen Display (KDS)</h2>
+<p>Sign in with your Chef PIN — the <b>KDS</b> tab opens. Filter chips: <b>Active, Pending, In Process, Pick Up, Picked Up</b>. Each ticket card shows the table or room, receipt no., waiter, time since ordered, food items with quantities, and any <b>CHEF NOTE</b> (e.g. <i>“Well done, extra kachumbari”</i>). Only <b>kitchen-station</b> items appear; drinks stay at the bar.</p>
+
+<h2>9.2 Cooking an order</h2>
+<ol class="steps">
+  <li>A new ticket arrives as <b>PENDING</b>. Read items and notes.</li>
+  <li>Tap <span class="btn amber">In Process Cooking</span> when you start.</li>
+  <li>When the food is plated, tap <span class="btn">Approve for Pick Up</span>. Waiters see a red badge on their <b>Kitchen</b> tab and the message <i>“n Order(s) Approved for Pick Up!”</i>.</li>
+  <li>When the waiter collects the food, tap <span class="btn teal">Mark Picked Up</span>. The ticket moves to <b>Picked Up</b>.</li>
+</ol>
+<p>Tickets from held bills and room orders appear in the same queue. Every status change is recorded in the audit trail with time and chef name.</p>
+
+<h2>9.3 “86” a dish (out of stock)</h2>
+<ol class="steps">
+  <li>Open <b>Menu 86</b> (bottom tab or inside KDS).</li>
+  <li>Switch the dish OFF → it shows <b>86’d / OUT OF STOCK</b> and immediately disappears from sale on every POS screen.</li>
+  <li>When available again, switch it ON → <b>AVAILABLE ON MENU</b> (“Restocked in Kitchen”).</li>
+</ol>
+<div class="callout tip"><b>Kitchen tips</b>Keep the KDS tablet plugged in. 86 items early — it prevents waiters from selling food you cannot make. Read notes carefully: they come straight from the guest.</div>
+
+<h2>9.4 For waiters: following your food</h2>
+<ul>
+  <li>Watch the red badge on <b>Kitchen</b> — it counts orders ready to collect.</li>
+  <li>In the Sales tab each order shows <b>KDS: Cooking / Pick Up Ready / Picked Up</b>.</li>
+  <li>Waiters cannot change ticket status — tell the chef when you collect, or the chef taps <b>Mark Picked Up</b>.</li>
+</ul>
+</section>
+
+<!-- ======================= 10 ======================= -->
+<section class="chapter" id="c10">
+<h1><span class="chapno">10</span>Rooms &amp; Guest Folios</h1>
+<table class="grid"><tr><th>Who</th><td>Book &amp; check out: <span class="tag wtr">Waiter</span> <span class="tag sup">Supervisor</span> <span class="tag mgr">Manager</span> · Add/edit rooms: Supervisor, Manager</td></tr></table>
+<h2>10.1 Book a room (check-in)</h2>
+<ol class="steps">
+  <li>Open <b>Rooms → Book Room</b>. The top shows Total / Available / Occupied rooms.</li>
+  <li>Enter <b>Guest Full Names *</b> and <b>ID Number (National ID / Passport) *</b>.</li>
+  <li>Choose <b>Room Number *</b> from the list of available rooms (shows name, type, capacity and price per night).</li>
+  <li>Pick <b>Check-in</b> and <b>Check-out</b> dates, set <b>Number of Occupants</b>. Price per night fills in automatically; the <b>Room Stay Total</b> is calculated.</li>
+  <li>Add special requests if needed and tap <span class="btn">Confirm Booking</span>.</li>
+</ol>
+<h2>10.2 Active guests &amp; folio</h2>
+<p><b>Active Guests</b> lists every checked-in guest with room total, <b>Accrued Bar &amp; Kitchen Bills</b> (tap to see items) and <b>Grand Total</b>. Use <span class="btn ghost">Add Bar/Kitchen Order</span> to jump to POS with the room linked (see 5.6).</p>
+<h2>10.3 Check out &amp; settle</h2>
+<ol class="steps">
+  <li>Tap <span class="btn">Check Out &amp; Settle</span> on the guest card.</li>
+  <li>Review room total + accrued bar &amp; kitchen = <b>Grand Total to Settle</b>.</li>
+  <li>Choose payment method, enter <b>Amount Paid</b> (at least the total), references and notes → <span class="btn">Confirm Checkout</span>. The room becomes <b>AVAILABLE</b>.</li>
+</ol>
+<h2>10.4 Cancel a booking / manage rooms</h2>
+<ul>
+  <li><span class="btn ghost">Cancel</span> on a guest card needs a reason. If the room already has bar/kitchen charges, <b>only a Manager</b> can cancel (charges are voided and stock restored).</li>
+  <li><b>Facility Rooms → Manage Rooms</b>: <span class="btn">Add Room</span> or <span class="btn ghost">Edit Room</span> — number, rate/night, name, description, type, max occupants, status (Available / Occupied / Maintenance).</li>
+</ul>
+</section>
+
+<!-- ======================= 11 ======================= -->
+<section class="chapter" id="c11">
+<h1><span class="chapno">11</span>Audit Trail &amp; Sync (Manager)</h1>
+<h2>11.1 Immutable Audit Trail</h2>
+<p>🛡 → <b>Immutable Audit Trail</b> (Managers and Supervisors). Every order, void, override, kitchen action, stock and price change, staff change and login is recorded and linked by a security code (SHA-256 chain). Filter by <b>All, Voids &amp; Overrides, Sales, Kitchen &amp; 86, Stock &amp; Prices, Staff &amp; Security</b>, or search by table, receipt, staff, dish or reason. Tap <span class="btn">Verify</span> — <i>“SHA-256 Ledger Verified”</i> means no record has been altered.</p>
+<h2>11.2 Venue &amp; Google Sheets Sync</h2>
+<p>🛡 → <b>Venue &amp; Google Sheets Sync</b>: connect the owner’s Google account (<span class="btn">Connect &amp; Create Sheet</span>), <span class="btn">Sync Now</span>, link another device with an <b>Existing Google Sheet ID</b>, <span class="btn teal">Export Full Offline CSV Backup</span>, and edit <b>Venue Profile &amp; Receipt Settings</b>. Full setup steps are in <i>Guide 1 — Technical Installation &amp; Configuration</i>.</p>
+</section>
+
+<!-- ======================= 12 ======================= -->
+<section class="chapter" id="c12">
+<h1><span class="chapno">12</span>Daily Checklists by Role</h1>
+<div class="cards">
+  <div class="card mgr"><h4><span class="tag mgr">Manager</span></h4>
+    <p><b>Opening</b></p><ul class="checklist"><li>Check staff accounts are active for today’s shift</li><li>Review low stock &amp; prices</li><li>Check sync count is low</li></ul>
+    <p><b>Closing</b></p><ul class="checklist"><li>Settle any UNPAID held bills</li><li>Review Daily &amp; Profit reports, voids, discounts</li><li>Record expenses</li><li>Verify Audit Trail, Sync Now / CSV backup</li></ul></div>
+  <div class="card sup"><h4><span class="tag sup">Supervisor</span></h4>
+    <p><b>Opening</b></p><ul class="checklist"><li>Receive deliveries (Restock)</li><li>Opening stock take of bar items</li><li>Check 86’d list with the chef</li></ul>
+    <p><b>During shift</b></p><ul class="checklist"><li>Approve holds, voids, discounts (with reasons)</li><li>Watch held-bill countdowns</li></ul>
+    <p><b>Closing</b></p><ul class="checklist"><li>Daily Sales cash-up with waiters</li><li>Closing stock take &amp; breakages</li></ul></div>
+  <div class="card wtr"><h4><span class="tag wtr">Waiter</span></h4>
+    <ul class="checklist"><li>Sign in with your own PIN</li><li>Choose the right table before adding items</li><li>Add guest notes for the kitchen</li><li>Enter M-Pesa codes / card refs exactly</li><li>Watch the Kitchen badge for ready food</li><li>Lock the device when you step away</li><li>Check <b>Shift</b> summary and hand over cash at the end</li></ul></div>
+  <div class="card kds"><h4><span class="tag kds">Chef / Kitchen</span></h4>
+    <ul class="checklist"><li>Sign in on the KDS tablet</li><li>86 anything not available before service</li><li>Tap <b>In Process Cooking</b> when you start each ticket</li><li>Tap <b>Approve for Pick Up</b> when plated</li><li>Mark <b>Picked Up</b> when collected</li><li>Switch dishes back ON when restocked</li></ul></div>
+</div>
+</section>
+
+<!-- ======================= 13 ======================= -->
+<section class="chapter" id="c13">
+<h1><span class="chapno">13</span>FAQ &amp; Glossary</h1>
+<h2>Frequently asked questions</h2>
+<table class="grid">
+  <tr><th style="width:38%">Question</th><th>Answer</th></tr>
+  <tr><td>The internet is down. Can we still sell?</td><td>Yes. Everything is saved on the device and uploads to Google later.</td></tr>
+  <tr><td>I can’t add an item — it says out of stock.</td><td>Stock is zero or the kitchen 86’d it. Ask the Supervisor to restock or the chef to switch it back on.</td></tr>
+  <tr><td>Why does my HOLD need a Supervisor PIN?</td><td>Holds are credit to a guest, so a Supervisor must approve each one and each addition.</td></tr>
+  <tr><td>A held bill shows UNPAID — what now?</td><td>It passed 3 hours. Only the Manager can unlock and settle it.</td></tr>
+  <tr><td>I made a mistake on a sale.</td><td>Void it in the Sales tab with a reason (Supervisor PIN for Waiters) and ring it up again.</td></tr>
+  <tr><td>Can a Manager move kitchen tickets?</td><td>No — only Chef / Kitchen credentials can change cooking or pick-up status.</td></tr>
+  <tr><td>I forgot my PIN.</td><td>Ask the Manager: Staff → Edit → Reset PIN.</td></tr>
+  <tr><td>Can records be deleted?</td><td>No. Voids keep the original record and the audit trail cannot be edited.</td></tr>
+</table>
+<h2>Glossary</h2>
+<table class="grid">
+  <tr><th style="width:24%">Term</th><th>Meaning</th></tr>
+  <tr><td>POS</td><td>Point of Sale — the selling screen</td></tr>
+  <tr><td>KDS</td><td>Kitchen Display System — the chef’s screen</td></tr>
+  <tr><td>KOT</td><td>Kitchen Order Ticket — the food part of an order sent to the kitchen</td></tr>
+  <tr><td>86 / 86’d</td><td>Restaurant slang for “out of stock / not available”</td></tr>
+  <tr><td>HOLD bill</td><td>A guest’s running bill kept open for up to 3 hours</td></tr>
+  <tr><td>UNPAID</td><td>A HOLD bill that passed 3 hours — Manager must settle</td></tr>
+  <tr><td>Folio</td><td>A room guest’s bill: room nights + bar &amp; kitchen charges</td></tr>
+  <tr><td>Void</td><td>Cancelling an order while keeping its record</td></tr>
+  <tr><td>Override PIN</td><td>A Supervisor/Manager PIN typed to approve a Waiter’s void, discount or hold</td></tr>
+  <tr><td>Audit Trail</td><td>Permanent, tamper-evident log of all actions</td></tr>
+  <tr><td>PDQ</td><td>Card payment machine</td></tr>
+</table>
+<footer class="docfoot">Sena-Bar v2.0 (build 3) • User Guide • Released December 2026<br>Poughkeepsie Limited, Mikindani, Mombasa – Kenya • For Support call Tel: 0751-374-375 / 011-710-5385 — Poughkeepsie Limited-All Rights Reserved</footer>
+</section>
+</div>
+
+<!-- ======================= BACK PAGE ======================= -->
+<div class="backpage">
+  <div class="bp-top">
+    <div class="bp-logo"><img src="assets/brand_logo.png" alt="Sena-Bar Logo"></div>
+    <div>
+      <div style="font-size:18pt;font-weight:800;letter-spacing:1px;">Sena-Bar v2.0</div>
+      <div style="color:#CCFBF1;font-size:10.5pt;">Bar, Restaurant &amp; Rooms Point-of-Sale (POS)</div>
+    </div>
+  </div>
+  <div class="bp-mid">
+    <h2>User Guide</h2>
+    <p>Complete operational handbook for Managers, Supervisors, Waiters, and Chefs — covering 4-role staff privileges, PIN sign-in, counter &amp; table sales, stock &amp; pricing, 3-hour Hold Bills, daily sales &amp; profit reports, Kitchen Display System (KDS), and Rooms &amp; Guest Folios.</p>
+    <p style="margin-top:12px;">Package ID: <code style="background:rgba(255,255,255,.12);color:#DCFCE7;">com.senabar.pos</code> &nbsp;•&nbsp; Version: <b>2.0 (build 3)</b> &nbsp;•&nbsp; Release: <b>December 2026</b></p>
+  </div>
+  <div class="bp-bottom">
+    <div>
+      <div class="bp-company">Poughkeepsie Limited</div>
+      <div class="bp-loc">Mikindani, Mombasa – Kenya</div>
+      <div class="bp-loc" style="margin-top:6px;font-weight:700;color:#FDE68A;">For Support call Tel: 0751-374-375 / 011-710-5385</div>
+    </div>
+    <div class="bp-copy">
+      Poughkeepsie Limited-All Rights Reserved<br>
+      December 2026
+    </div>
+  </div>
+</div>
+</body>
+</html>
